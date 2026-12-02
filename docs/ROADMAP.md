@@ -13,6 +13,9 @@ work is tracked in GitHub issues and milestones. The 2026-08 audit backlog
   production format; **v4 (board-scoped) is current**.
 - **The DeviceIdentityV1 record** (`device.id`) is wire-stable the same way;
   changes only via a new `record_version`.
+- **The meter calibration file** (`meter.cal`, JSON) is stable the same
+  way: any change to its keys arrives as a new `format_version`; a new
+  chip adds a `chip` value and its body without one.
 - **The FS layer carries no legacy constraints before v1.0**: the C API, ABI,
   behavior — and the on-EEPROM file layout itself — may change between 0.x
   releases per the current [filesystem spec](format/filesystem-v1.md); no
