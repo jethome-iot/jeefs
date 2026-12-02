@@ -71,13 +71,17 @@ def build_case(manifest: dict, case: dict) -> bytes:
     files += [(n, bytes.fromhex(d)) for n, d in case.get("files_after", [])]
     image = bytearray(build_image(header, files, size))
 
-    # build_image lays the files out contiguously in this order
+    # Locate the files in the chain build_image wrote: it may reorder them
+    # (device.id always takes the first slot), so the list order is no guide.
     where = {"image": 0}
     offset = HEADER_SIZE
-    for name, data in files:
+    while offset and files:
+        name = bytes(image[offset : offset + 16]).split(b"\x00", 1)[0].decode("ascii")
+        _, _, link = struct.unpack_from("<HIH", image, offset + 16)
         where[f"{name}.header"] = offset
         where[f"{name}.data"] = offset + FILE_HEADER_SIZE
-        offset += FILE_HEADER_SIZE + len(data)
+        offset = link
+    assert len(where) == 1 + 2 * len(files), "chain does not hold every file"
 
     if "fs_version" in case:
         image[FS_VERSION_OFFSET] = case["fs_version"]

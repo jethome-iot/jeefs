@@ -25,6 +25,7 @@
         {"name": "corrupt_file_header_crc", "files_before": [["board.dat", "0102030405"]], "file": "full.json", "damage": [["board.dat.header", 2]], "expected": "corrupt"},
         {"name": "corrupt_broken_link", "files_before": [["board.dat", "0102030405"]], "file": "full.json", "set_link": ["board.dat", 300], "expected": "corrupt"},
         {"name": "corrupt_file_crc", "file": "full.json", "damage": [["meter.cal.data", 40]], "expected": "corrupt"},
+        {"name": "corrupt_file_crc_after_device_id", "file": "full.json", "files_after": [["device.id", "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a"]], "damage": [["meter.cal.data", 40]], "expected": "corrupt"},
         {"name": "corrupt_not_json", "file": "not_json.txt", "expected": "corrupt"},
         {"name": "corrupt_invalid_utf8", "file": "invalid_utf8.json", "expected": "corrupt"},
         {"name": "corrupt_bom", "file": "bom.json", "expected": "corrupt"},
