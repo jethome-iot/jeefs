@@ -166,6 +166,8 @@ def test_unsupported_files_carry_another_key_set(name):
 def test_truncated_image_is_corrupt():
     image = (VECTORS / "images" / "ok_full.bin").read_bytes()
     assert reference_reader.classify_image(image[:128]) == "corrupt"
+    assert reference_reader.classify_image(image[:8]) == "corrupt"
+    assert reference_reader.classify_image(image[:9]) == "corrupt"
     assert reference_reader.classify_image(image[:4]) == "no_record"
 
 

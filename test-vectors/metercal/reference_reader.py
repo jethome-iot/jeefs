@@ -120,7 +120,9 @@ def classify_image(image: bytes, board_model: str | None = None) -> str:
     """Steps 1-12 over a whole EEPROM image."""
     if image[:8] != MAGIC:
         return NO_RECORD
-    version = image[8] if len(image) > 8 else None
+    if len(image) <= 8:
+        return CORRUPT  # the magic without a version byte: a cut header
+    version = image[8]
     if version not in HEADER_VERSIONS:
         return UNSUPPORTED
     size = HEADER_SIZE
