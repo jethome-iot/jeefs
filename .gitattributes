@@ -1,0 +1,4 @@
+# meter.cal vectors that are not text for git: an all-0xFF image has no NUL
+# byte, and invalid_utf8.json must not decode; both would be printed in diffs
+test-vectors/metercal/images/*.bin binary
+test-vectors/metercal/files/invalid_utf8.json binary

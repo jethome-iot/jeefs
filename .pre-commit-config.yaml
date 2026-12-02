@@ -9,6 +9,8 @@ repos:
     hooks:
       - id: check-yaml
       - id: check-json
+        # meter.cal vectors that must not be valid JSON
+        exclude: ^test-vectors/metercal/files/(duplicate_key|invalid_utf8|nan)\.json$
       - id: check-merge-conflict
       - id: check-added-large-files
         args: [--maxkb=256]

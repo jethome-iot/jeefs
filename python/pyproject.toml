@@ -29,7 +29,7 @@ Documentation = "https://github.com/jethome-iot/jeefs/tree/master/docs/python"
 Issues = "https://github.com/jethome-iot/jeefs/issues"
 
 [project.optional-dependencies]
-test = ["pytest~=9.1"]
+test = ["pytest~=9.1", "jsonschema~=4.26"]
 
 [tool.uv]
 # Supply-chain cooldown (#22): ignore releases younger than 7 days
