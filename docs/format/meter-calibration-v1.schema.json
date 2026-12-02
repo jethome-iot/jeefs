@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/jethome-iot/jeefs/blob/master/docs/format/meter-calibration-v1.schema.json",
+  "title": "Meter calibration file meter.cal, format version 1",
+  "description": "See meter-calibration-v1.md. Size limit (2048 bytes), UTF-8, unique keys and compact form are stated there; JSON Schema cannot express them.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format_version",
+    "chip",
+    "board_model",
+    "board_revision",
+    "board_serial",
+    "ref_voltage_mv",
+    "ref_current_ua",
+    "i_scale_ratio",
+    "line_freq_hz",
+    "line_verified",
+    "ambient_temp_c",
+    "station_id",
+    "ref_instrument_id",
+    "timestamp_unix_s",
+    "operator_code"
+  ],
+  "properties": {
+    "format_version": { "type": "integer", "const": 1 },
+    "chip": { "const": "atm90e32as" },
+    "board_model": { "$ref": "#/$defs/text", "minLength": 1 },
+    "board_revision": { "$ref": "#/$defs/text", "minLength": 1 },
+    "board_serial": { "$ref": "#/$defs/text", "minLength": 1, "maxLength": 32 },
+    "ref_voltage_mv": { "type": "integer", "minimum": 1, "maximum": 4294967295 },
+    "ref_current_ua": { "type": "integer", "minimum": 1, "maximum": 4294967295 },
+    "i_scale_ratio": { "type": "integer", "minimum": 1, "maximum": 65535 },
+    "line_freq_hz": { "type": "integer", "enum": [50, 60] },
+    "line_verified": { "type": "boolean" },
+    "ambient_temp_c": { "type": "number" },
+    "station_id": { "$ref": "#/$defs/text", "minLength": 1 },
+    "ref_instrument_id": { "$ref": "#/$defs/text" },
+    "timestamp_unix_s": { "type": "integer", "minimum": 0, "maximum": 9223372036854775807 },
+    "operator_code": { "type": "integer", "minimum": 0, "maximum": 4294967295 },
+    "atm90e32as": { "$ref": "#/$defs/atm90e32as" }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "chip": { "const": "atm90e32as" } }, "required": ["chip"] },
+      "then": { "required": ["atm90e32as"] }
+    }
+  ],
+  "$defs": {
+    "text": { "type": "string", "not": { "pattern": "[^\\x20-\\x7E]" } },
+    "u16_gain": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": { "type": "integer", "minimum": 1, "maximum": 65535 }
+    },
+    "i16": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": { "type": "integer", "minimum": -32768, "maximum": 32767 }
+    },
+    "pct": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": { "type": "number" }
+    },
+    "atm90e32as": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["pga_gain"],
+      "properties": {
+        "pga_gain": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": { "type": "integer", "enum": [1, 2, 4] }
+        },
+        "ugain": { "$ref": "#/$defs/u16_gain" },
+        "igain": { "$ref": "#/$defs/u16_gain" },
+        "uoffset": { "$ref": "#/$defs/i16" },
+        "ioffset": { "$ref": "#/$defs/i16" },
+        "poffset": { "$ref": "#/$defs/i16" },
+        "qoffset": { "$ref": "#/$defs/i16" },
+        "pqgain": { "$ref": "#/$defs/i16" },
+        "phi_cycles": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": { "type": "integer", "minimum": -255, "maximum": 255 }
+        },
+        "plconst": { "type": "integer", "minimum": 1, "maximum": 4294967295 },
+        "err_pf1_pct": { "$ref": "#/$defs/pct" },
+        "err_pf05l_pct": { "$ref": "#/$defs/pct" },
+        "err_worst_pct": { "$ref": "#/$defs/pct" }
+      },
+      "dependentRequired": {
+        "ugain": ["igain"],
+        "igain": ["ugain"],
+        "uoffset": ["ioffset"],
+        "ioffset": ["uoffset"],
+        "poffset": ["qoffset"],
+        "qoffset": ["poffset"]
+      }
+    }
+  }
+}

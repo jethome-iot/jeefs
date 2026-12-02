@@ -13,6 +13,9 @@ GPL-2.0-or-later / Apache-2.0.
 - **Device identity** (model, serial, hardware revision of the *product*)
   is the signed 256-byte [DeviceIdentityV1](docs/format/device-identity-v1.md)
   record, stored as the reserved file `device.id`.
+- **Meter calibration** of a measuring board is the JSON file `meter.cal`
+  ([format](docs/format/meter-calibration-v1.md),
+  [schema](docs/format/meter-calibration-v1.schema.json)).
 - After the header, files form a singly-linked list —
   [filesystem v1](docs/format/filesystem-v1.md).
 - **The library performs no I/O**: the environment (U-Boot, the kernel,

@@ -9,6 +9,7 @@
 > - [Header v2 (256B, obsolete)](docs/format/header-v2.md)
 > - [Header v1 (512B, obsolete)](docs/format/header-v1.md)
 > - [Device identity record (256B, device.id file)](docs/format/device-identity-v1.md)
+> - [Meter calibration file (JSON, meter.cal)](docs/format/meter-calibration-v1.md)
 > - [Common properties, constants, enums](docs/format/header-common.md)
 > - [Filesystem v1 (file storage format)](docs/format/filesystem-v1.md)
 
@@ -264,6 +265,21 @@ readers; unknown `record_version`/`signature_version` values are parse
 errors. Canonical spec: [device-identity-v1.md](docs/format/device-identity-v1.md);
 parsers exist in C (`jeefs_devid.h`), C++ (`DeviceIdView`/`DeviceIdBuffer`),
 Python (`jeefs.DeviceIdentityV1`) and Rust (`devid_*` + accessors).
+
+## Meter Calibration File (meter.cal)
+
+The factory calibration of an energy meter's measuring board is the JSON
+file **`meter.cal`** in the JEEFS filesystem of that board's EEPROM, at most
+2048 bytes, guarded by the JEEFS file CRC32. A required `format_version`
+key in the root selects the format; `board_serial` repeats the board
+header's serial and binds the file to the board. The file covers the board
+and its metering chip only: current gains are stated against the secondary
+current at the board input (`i_scale_ratio`), so the current transformer of
+each channel is configured in the firmware. Version 1 defines the
+ATM90E32AS body (per-phase gain, offset, energy-gain and phase register
+codes). Canonical spec, with the write and read procedures:
+[meter-calibration-v1.md](docs/format/meter-calibration-v1.md); JSON Schema:
+[meter-calibration-v1.schema.json](docs/format/meter-calibration-v1.schema.json).
 
 ## Verification
 
