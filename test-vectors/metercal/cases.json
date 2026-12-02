@@ -1,0 +1,56 @@
+{
+    "description": "meter.cal read outcomes (docs/format/meter-calibration-v1.md). Each case is an 8192-byte EEPROM image in images/<name>.bin, built by generate_images.py (its docstring lists the case keys); expected is the outcome of the read procedure for a reader built for reader_board_model.",
+    "image_size": 8192,
+    "reader_board_model": "JXD-D3-PM3-3",
+    "header": {
+        "version": 4,
+        "boardname": "JXD-D3-PM3-3",
+        "boardversion": "1.2",
+        "board_serial": "PM33-2026-000123"
+    },
+    "cases": [
+        {"name": "ok_full", "file": "full.json", "expected": "ok"},
+        {"name": "ok_minimal", "file": "minimal.json", "expected": "ok"},
+        {"name": "ok_max_size", "file": "max_size.json", "expected": "ok"},
+        {"name": "ok_serial_32", "file": "serial_32.json", "board_serial": "PM33-2026-000123-ABCDEFGHIJKLMNO", "expected": "ok"},
+        {"name": "ok_not_first_file", "files_before": [["board.dat", "0102030405"]], "file": "full.json", "expected": "ok"},
+        {"name": "ok_damaged_file_after", "file": "full.json", "files_after": [["after.dat", "0102030405"]], "damage": [["after.dat.header", 2]], "expected": "ok"},
+
+        {"name": "no_record_blank", "blank": true, "expected": "no_record"},
+        {"name": "no_record_fs_version_0", "file": "full.json", "fs_version": 0, "expected": "no_record"},
+        {"name": "no_record_no_file", "files_before": [["board.dat", "0102030405"]], "expected": "no_record"},
+        {"name": "no_record_erased_file", "file_hex_fill": ["ff", 64], "expected": "no_record"},
+
+        {"name": "corrupt_header_crc", "file": "full.json", "damage": [["image", 20]], "expected": "corrupt"},
+        {"name": "corrupt_file_header_crc", "files_before": [["board.dat", "0102030405"]], "file": "full.json", "damage": [["board.dat.header", 2]], "expected": "corrupt"},
+        {"name": "corrupt_broken_link", "files_before": [["board.dat", "0102030405"]], "file": "full.json", "set_link": ["board.dat", 300], "expected": "corrupt"},
+        {"name": "corrupt_file_crc", "file": "full.json", "damage": [["meter.cal.data", 40]], "expected": "corrupt"},
+        {"name": "corrupt_not_json", "file": "not_json.txt", "expected": "corrupt"},
+        {"name": "corrupt_invalid_utf8", "file": "invalid_utf8.json", "expected": "corrupt"},
+        {"name": "corrupt_bom", "file": "bom.json", "expected": "corrupt"},
+        {"name": "corrupt_nan", "file": "nan.json", "expected": "corrupt"},
+        {"name": "corrupt_too_large", "file": "too_large.json", "expected": "corrupt"},
+        {"name": "corrupt_duplicate_key", "file": "duplicate_key.json", "expected": "corrupt"},
+        {"name": "corrupt_root_array", "file": "root_array.json", "expected": "corrupt"},
+        {"name": "corrupt_format_version_missing", "file": "format_version_missing.json", "expected": "corrupt"},
+        {"name": "corrupt_format_version_string", "file": "format_version_string.json", "expected": "corrupt"},
+        {"name": "corrupt_format_version_float", "file": "format_version_float.json", "expected": "corrupt"},
+        {"name": "corrupt_chip_number", "file": "chip_number.json", "expected": "corrupt"},
+        {"name": "corrupt_missing_field", "file": "missing_field.json", "expected": "corrupt"},
+        {"name": "corrupt_wrong_type", "file": "wrong_type.json", "expected": "corrupt"},
+        {"name": "corrupt_integer_float", "file": "integer_float.json", "expected": "corrupt"},
+        {"name": "corrupt_control_char", "file": "control_char.json", "expected": "corrupt"},
+        {"name": "corrupt_incomplete_group", "file": "incomplete_group.json", "expected": "corrupt"},
+        {"name": "corrupt_unknown_key", "file": "unknown_key.json", "expected": "corrupt"},
+
+        {"name": "unsupported_header_version", "file": "full.json", "set_byte": [[8, 5]], "expected": "unsupported"},
+        {"name": "unsupported_header_v2", "file": "full.json", "set_byte": [[8, 2]], "expected": "unsupported"},
+        {"name": "unsupported_fs_version", "file": "full.json", "fs_version": 7, "expected": "unsupported"},
+        {"name": "unsupported_format_version", "file": "unknown_version.json", "expected": "unsupported"},
+        {"name": "unsupported_chip", "file": "unknown_chip.json", "expected": "unsupported"},
+
+        {"name": "foreign_serial", "file": "full.json", "board_serial": "PM33-2026-000999", "expected": "foreign"},
+        {"name": "foreign_header_v3", "file": "full.json", "header_version": 3, "expected": "foreign"},
+        {"name": "foreign_model", "file": "foreign_model.json", "expected": "foreign"}
+    ]
+}
