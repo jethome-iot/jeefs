@@ -71,9 +71,58 @@ static void test_device_id_record() {
     assert(cv.hw_revision() == "1.2a");
 }
 
+static std::vector<uint8_t> read_vector(const char *path, size_t size) {
+    FILE *f = fopen(path, "rb");
+    assert(f != nullptr);
+    std::vector<uint8_t> raw(size);
+    assert(fread(raw.data(), 1, raw.size(), f) == raw.size());
+    fclose(f);
+    return raw;
+}
+
+static void test_device_id_record_v2() {
+    // header, record and the message the signature covers, back to back
+    const auto raw = read_vector(VECTORS_DIR "/devid_signing_v4.bin", 256 + 256 + JEEFS_DEVID_SIGNING_SIZE);
+    const jeefs::HeaderView header(raw.data(), 256);
+    const jeefs::DeviceIdView stored(raw.data() + 256, 256);
+    assert(stored.detect().value_or(-1) == 2);
+    assert(stored.verify_crc());
+    assert(stored.key_id().value_or(0) == 1);
+    assert(stored.device_serial() == "DSN-2026-000440");
+    const auto message = stored.signing_bytes(header);
+    assert(message.has_value());
+    assert(memcmp(message->data(), raw.data() + 512, message->size()) == 0);
+
+    // The same record written field by field
+    jeefs::DeviceIdBuffer rec(2);
+    rec.record_v2().key_id = 1;
+    strncpy(rec.record_v2().device_model, "JetHub-D2", sizeof(rec.record_v2().device_model));
+    strncpy(rec.record_v2().device_serial, "DSN-2026-000440", sizeof(rec.record_v2().device_serial));
+    strncpy(rec.record_v2().hw_revision, "1.2a", sizeof(rec.record_v2().hw_revision));
+    assert(!rec.view().signing_bytes(header).has_value()); // the algorithm is not stated yet
+    assert(rec.set_signature(JEEFS_SIG_SECP384R1, nullptr, 0));
+    assert(rec.view().signing_bytes(header) == message);
+    assert(!rec.set_signature(JEEFS_SIG_SECP256R1, stored.record_v2().signature, 64));
+    assert(rec.set_signature(JEEFS_SIG_SECP384R1, stored.record_v2().signature, 96));
+    rec.record_v2().timestamp = stored.record_v2().timestamp;
+    assert(rec.update_crc());
+    assert(memcmp(rec.data(), stored.data(), 256) == 0);
+
+    // v1 has no key_id, an unknown version gives an empty buffer
+    assert(!jeefs::DeviceIdBuffer().view().key_id().has_value());
+    assert(jeefs::DeviceIdBuffer(3).size() == 0);
+
+    // The header has no room for a P-384 signature
+    jeefs::HeaderBuffer board(4);
+    assert(!board.set_signature(JEEFS_SIG_SECP384R1, stored.record_v2().signature, 96));
+    board.data()[9] = JEEFS_SIG_SECP384R1;
+    assert(!board.view().signature_algorithm().has_value());
+}
+
 int main() {
     make_blank_image();
     test_device_id_record();
+    test_device_id_record_v2();
 
     // C symbols visible in the same TU (fails to compile on guard collision).
     static_assert(JEEFS_FILE_NAME_LENGTH == 15, "C macro must be visible");
