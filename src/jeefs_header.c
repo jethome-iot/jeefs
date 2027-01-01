@@ -114,3 +114,56 @@ int jeefs_header_is_empty(const uint8_t *data, size_t len) {
             return 0;
     return 1;
 }
+
+int jeefs_signature_size(int algorithm) {
+    switch (algorithm) {
+        case JEEFS_SIG_NONE:
+            return JEEFS_SIG_NONE_SIZE;
+        case JEEFS_SIG_SECP192R1:
+            return JEEFS_SIG_SECP192R1_SIZE;
+        case JEEFS_SIG_SECP256R1:
+            return JEEFS_SIG_SECP256R1_SIZE;
+        default:
+            return -1;
+    }
+}
+
+/* The algorithms the header in the buffer may carry; 0 when it is not a
+ * complete header with a signature field. */
+static uint32_t header_signatures(const uint8_t *data, size_t len) {
+    int ver = jeefs_header_detect_version(data, len);
+    if (ver < 0 || len < (size_t) jeefs_header_size(ver))
+        return 0;
+    switch (ver) {
+        case 3:
+            return JEEFS_SIGNATURES_JEEPROMHEADERV3;
+        case 4:
+            return JEEFS_SIGNATURES_JEEPROMHEADERV4;
+        default:
+            return 0;
+    }
+}
+
+int jeefs_header_signature_algorithm(const uint8_t *data, size_t len) {
+    uint32_t allowed = header_signatures(data, len);
+    if (allowed == 0)
+        return -1;
+    uint8_t algorithm = data[offsetof(JEEPROMHeaderv4, signature_version)];
+    return jeefs_signature_allowed(allowed, algorithm) ? algorithm : -1;
+}
+
+int jeefs_header_set_signature(uint8_t *data, size_t len, int algorithm, const uint8_t *signature, size_t sig_len) {
+    if (!jeefs_signature_allowed(header_signatures(data, len), algorithm))
+        return -1;
+    if (sig_len != (size_t) jeefs_signature_size(algorithm) || (sig_len > 0 && !signature))
+        return -1;
+
+    /* v3 and v4 share the tail layout; memmove first: the signature may
+     * already lie in this very field. */
+    uint8_t *field = data + offsetof(JEEPROMHeaderv4, signature);
+    if (sig_len > 0)
+        memmove(field, signature, sig_len);
+    memset(field + sig_len, 0, sizeof(((JEEPROMHeaderv4 *) 0)->signature) - sig_len);
+    data[offsetof(JEEPROMHeaderv4, signature_version)] = (uint8_t) algorithm;
+    return 0;
+}

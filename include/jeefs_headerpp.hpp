@@ -47,6 +47,13 @@ namespace jeefs {
         // true for a placeholder (claimed) header with no identity yet
         bool is_empty() const { return jeefs_header_is_empty(data_, size_) == 1; }
 
+        /// Signature algorithm (0 = not signed); nullopt without a v3/v4 header or when the
+        /// stored byte names an algorithm this layout may not carry.
+        std::optional<int> signature_algorithm() const {
+            int a = jeefs_header_signature_algorithm(data_, size_);
+            return a >= 0 ? std::optional(a) : std::nullopt;
+        }
+
         /// Board name (null-terminated string at offset 12, common to all versions).
         std::string_view boardname() const { return string_at(12, 32); }
 
@@ -127,6 +134,12 @@ namespace jeefs {
 
         /// Recalculate and write CRC32 into the buffer.
         bool update_crc() { return jeefs_header_update_crc(buf_.data(), buf_.size()) == 0; }
+
+        /// Store an algorithm and its raw r||s signature; false when this layout may not carry it
+        /// or the size is wrong. Refresh the CRC afterwards.
+        bool set_signature(int algorithm, const uint8_t *signature, size_t sig_len) {
+            return jeefs_header_set_signature(buf_.data(), buf_.size(), algorithm, signature, sig_len) == 0;
+        }
 
         /// Get a read-only view.
         HeaderView view() const { return HeaderView(buf_); }

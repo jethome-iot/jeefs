@@ -19,7 +19,7 @@ def generate_go_module(spec: FormatSpec) -> str:
         '// See docs/CODEGEN.md. Wire types are byte arrays, never native structs.',
         'package jeefs', '',
         'type fieldLayout struct { offset, size int; terminated bool }',
-        'type wireLayout struct { size, crc int; fields map[string]fieldLayout }', '',
+        'type wireLayout struct { size, crc int; signatures []SignatureAlgorithm; fields map[string]fieldLayout }', '',
         '// SignatureAlgorithm identifies stored signature bytes, without cryptographic verification.',
         'type SignatureAlgorithm byte',
         'const (',
@@ -43,7 +43,10 @@ def generate_go_module(spec: FormatSpec) -> str:
         if s.crc_field is None:
             continue
         crc = next(f.offset for f in s.fields if f.name == s.crc_field)
-        lines += [f'var layout{name} = wireLayout{{{s.total_size}, {crc}, map[string]fieldLayout{{']
+        signatures = 'nil'
+        if s.signatures:
+            signatures = '[]SignatureAlgorithm{' + ', '.join(f'Signature{n}' for n in s.signatures) + '}'
+        lines += [f'var layout{name} = wireLayout{{{s.total_size}, {crc}, {signatures}, map[string]fieldLayout{{']
         for f in s.fields:
             terminated = 'true' if 'null-term' in f.description.lower() and f.name != 'magic' else 'false'
             lines.append(f'{json.dumps(f.name)}: {{{f.offset}, {f.size}, {terminated}}},')

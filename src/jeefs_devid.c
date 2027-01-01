@@ -11,6 +11,7 @@
 #include <string.h>
 
 #include "jeefs_endian.h"
+#include "jeefs_header.h"
 #include "jeefs_port.h"
 
 #define DEVID_SIZE sizeof(DeviceIdentityV1)
@@ -30,7 +31,7 @@ int jeefs_devid_detect(const uint8_t *data, size_t len) {
     if (record_version != DEVID_RECORD_VERSION)
         return -1;
     uint8_t signature_version = data[9];
-    if (signature_version > JEEFS_SIG_SECP256R1)
+    if (!jeefs_signature_allowed(JEEFS_SIGNATURES_DEVICEIDENTITYV1, signature_version))
         return -1;
 
     return record_version;

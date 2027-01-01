@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from jeefs_codegen.parser import parse_file, parse_files
+from jeefs_codegen.validator import validate_spec
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SPEC_FILES = [
@@ -154,3 +155,42 @@ def test_duplicate_constant_name_raises(tmp_path):
     b.write_text(table.replace("| 1 |", "| 2 |"), encoding="utf-8")
     with pytest.raises(ValueError, match="Duplicate constant"):
         parse_files([a, b])
+
+
+SIGNED_LAYOUT = """\
+<!-- ENUM: Algo -->
+| Value | Name | Signature Size | Description |
+|-------|------|----------------|-------------|
+| 0 | NONE | 0 | none |
+| 1 | SHORT | 2 | fits |
+| 2 | LONG | 5 | does not fit |
+
+<!-- STRUCT: Demo -->
+<!-- SIZE: 5 -->
+<!-- SIGNATURES: {allowed} -->
+| Offset | Size | Field | Type | Endianness | Description |
+|--------|------|-------|------|------------|-------------|
+| 0 | 1 | signature_version | uint8_t | - | Algorithm |
+| 1-4 | 4 | signature | uint8_t[4] | - | Signature |
+"""
+
+
+def test_layout_signatures(tmp_path):
+    spec = parse_file(write_spec(tmp_path, SIGNED_LAYOUT.format(allowed="NONE, SHORT")))
+    assert spec.structs[0].signatures == ["NONE", "SHORT"]
+    assert validate_spec(spec) == []
+
+
+@pytest.mark.parametrize(
+    "allowed,message",
+    [("NONE, LONG", "needs 5B"), ("NONE, OTHER", "unknown"), ("NONE, NONE", "duplicate")],
+)
+def test_layout_signatures_rejected(tmp_path, allowed, message):
+    spec = parse_file(write_spec(tmp_path, SIGNED_LAYOUT.format(allowed=allowed)))
+    assert any(message in e for e in validate_spec(spec))
+
+
+def test_layout_without_signatures_metadata_rejected(tmp_path):
+    body = SIGNED_LAYOUT.replace("<!-- SIGNATURES: {allowed} -->\n", "")
+    spec = parse_file(write_spec(tmp_path, body))
+    assert any("no SIGNATURES" in e for e in validate_spec(spec))

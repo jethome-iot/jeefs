@@ -7,7 +7,7 @@
 //! the record has its own parallel module.
 
 use crate::generated::*;
-use crate::header::str_from_bytes;
+use crate::header::{signature_for_layout, str_from_bytes};
 
 pub const DEVID_RECORD_VERSION: u8 = 1;
 const DEVID_SIZE: usize = core::mem::size_of::<DeviceIdentityV1>();
@@ -27,7 +27,7 @@ pub fn devid_detect(data: &[u8]) -> Option<u8> {
     if data[8] != DEVID_RECORD_VERSION {
         return None;
     }
-    if SignatureAlgorithm::from_u8(data[9]).is_err() {
+    if signature_for_layout(data[9], DeviceIdentityV1::SIGNATURES).is_err() {
         return None;
     }
     Some(data[8])
@@ -90,7 +90,7 @@ impl DeviceIdentityV1 {
     }
 
     pub fn signature_algorithm(&self) -> Result<SignatureAlgorithm, u8> {
-        SignatureAlgorithm::from_u8(self.signature_version)
+        signature_for_layout(self.signature_version, Self::SIGNATURES)
     }
 }
 

@@ -20,6 +20,8 @@ from .constants import (
     EEPROM_MAGIC,
     EEPROM_PARTITION_SIZE,
     SIGNATURE_SIZES,
+    SIGNATURES_JEEPROMHEADERV3,
+    SIGNATURES_JEEPROMHEADERV4,
     SignatureAlgorithm,
 )
 
@@ -164,6 +166,7 @@ class EEPROMHeaderV3:
     # Pinned literal: this class parses/writes header v3 regardless of the
     # repo-wide current version (EEPROM_HEADER_VERSION is 4 since RFC #56)
     VERSION = 3
+    SIGNATURES = SIGNATURES_JEEPROMHEADERV3
 
     # Device identity fields
     boardname: str = ""
@@ -204,6 +207,11 @@ class EEPROMHeaderV3:
             SignatureAlgorithm.from_int(int(self.signature_algorithm))
         except ValueError as e:
             errors.append(str(e))
+
+        # The enum knows algorithms of every layout; this one may carry only
+        # those that fit its signature field
+        if self.signature_algorithm not in self.SIGNATURES:
+            errors.append(f"{self.signature_algorithm.name} is not allowed in header v{self.VERSION}")
 
         # Validate signature size matches algorithm
         expected_size = SIGNATURE_SIZES.get(self.signature_algorithm, 0)
@@ -354,6 +362,8 @@ class EEPROMHeaderV3:
         # Parse signature algorithm
         sig_ver_byte = data[EEPROM_FIELDS_V3["signature_version"][0]]
         sig_algo = SignatureAlgorithm.from_int(sig_ver_byte)
+        if sig_algo not in cls.SIGNATURES:
+            raise ValueError(f"signature_version {sig_ver_byte} is not allowed in header v{cls.VERSION}")
 
         # Parse string fields
         def get_str(field_name: str) -> str:
@@ -486,6 +496,7 @@ class EEPROMHeaderV4(EEPROMHeaderV3):
     """
 
     VERSION = 4
+    SIGNATURES = SIGNATURES_JEEPROMHEADERV4
     SERIAL_LABEL = "board_serial"
 
     def __init__(self, *args, board_serial: str | None = None, **kwargs):

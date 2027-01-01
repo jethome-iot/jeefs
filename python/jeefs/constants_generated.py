@@ -45,6 +45,17 @@ SIGNATURE_SIZES: dict[SignatureAlgorithm, int] = {
 }
 """Signature byte size per algorithm (raw r||s format)."""
 
+# Signature algorithms each layout may carry
+SIGNATURES_DEVICEIDENTITYV1: frozenset[SignatureAlgorithm] = frozenset(
+    {SignatureAlgorithm.NONE, SignatureAlgorithm.SECP192R1, SignatureAlgorithm.SECP256R1}
+)
+SIGNATURES_JEEPROMHEADERV3: frozenset[SignatureAlgorithm] = frozenset(
+    {SignatureAlgorithm.NONE, SignatureAlgorithm.SECP192R1, SignatureAlgorithm.SECP256R1}
+)
+SIGNATURES_JEEPROMHEADERV4: frozenset[SignatureAlgorithm] = frozenset(
+    {SignatureAlgorithm.NONE, SignatureAlgorithm.SECP192R1, SignatureAlgorithm.SECP256R1}
+)
+
 # --- Named constants ---
 
 EEPROM_BOARDNAME_LENGTH = 31

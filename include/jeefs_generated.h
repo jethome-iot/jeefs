@@ -45,6 +45,16 @@ enum JEEFSSignatureAlgorithm {
     JEEFS_SIG_SECP256R1 = 2,  // ECDSA secp256r1/NIST P-256, r‖s
 };
 
+// --- Signature sizes in bytes ---
+#define JEEFS_SIG_NONE_SIZE 0
+#define JEEFS_SIG_SECP192R1_SIZE 48
+#define JEEFS_SIG_SECP256R1_SIZE 64
+
+// --- Signature algorithms each layout may carry: bit N = algorithm N ---
+#define JEEFS_SIGNATURES_DEVICEIDENTITYV1 0x07u
+#define JEEFS_SIGNATURES_JEEPROMHEADERV3 0x07u
+#define JEEFS_SIGNATURES_JEEPROMHEADERV4 0x07u
+
 #pragma pack(push, 1)
 
 // JEEPROMHeaderversion (12 bytes)

@@ -81,12 +81,48 @@ def validate_struct(s: StructDef) -> list[str]:
     return errors
 
 
+def validate_signatures(s: StructDef, spec: FormatSpec) -> list[str]:
+    """Check the algorithms a layout may carry against its signature field.
+
+    An algorithm known to the enum is not automatically valid everywhere: a
+    signature longer than the field of a layout would run over the bytes
+    behind it, so every layout with a signature names its own set.
+    """
+    fields = {f.name: f for f in s.fields}
+    if "signature_version" not in fields:
+        return [f"{s.name}: SIGNATURES without a signature_version field"] if s.signatures else []
+    if not s.signatures:
+        return [f"{s.name}: has signature_version but no SIGNATURES metadata"]
+    if "signature" not in fields:
+        return [f"{s.name}: has signature_version but no signature field"]
+
+    errors: list[str] = []
+    sizes = {
+        m.name: int(m.extra["signature size"])
+        for e in spec.enums
+        for m in e.members
+        if "signature size" in m.extra
+    }
+    if len(set(s.signatures)) != len(s.signatures):
+        errors.append(f"{s.name}: duplicate name in SIGNATURES")
+    for name in s.signatures:
+        if name not in sizes:
+            errors.append(f"{s.name}: unknown signature algorithm '{name}'")
+        elif sizes[name] > fields["signature"].size:
+            errors.append(
+                f"{s.name}: {name} needs {sizes[name]}B, "
+                f"the signature field has {fields['signature'].size}B"
+            )
+    return errors
+
+
 def validate_spec(spec: FormatSpec) -> list[str]:
     """Validate the complete format specification. Returns list of error messages."""
     errors: list[str] = []
 
     for s in spec.structs:
         errors.extend(validate_struct(s))
+        errors.extend(validate_signatures(s, spec))
 
     # Validate enum members have unique values
     for e in spec.enums:

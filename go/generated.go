@@ -8,8 +8,9 @@ type fieldLayout struct {
 	terminated   bool
 }
 type wireLayout struct {
-	size, crc int
-	fields    map[string]fieldLayout
+	size, crc  int
+	signatures []SignatureAlgorithm
+	fields     map[string]fieldLayout
 }
 
 // SignatureAlgorithm identifies stored signature bytes, without cryptographic verification.
@@ -57,7 +58,7 @@ func signatureSize(a SignatureAlgorithm) (int, bool) {
 // HeaderV4Wire is the packed 256-byte wire representation.
 type HeaderV4Wire [256]byte
 
-var layoutHeaderV4 = wireLayout{256, 252, map[string]fieldLayout{
+var layoutHeaderV4 = wireLayout{256, 252, []SignatureAlgorithm{SignatureNONE, SignatureSECP192R1, SignatureSECP256R1}, map[string]fieldLayout{
 	"magic":             {0, 8, false},
 	"version":           {8, 1, false},
 	"signature_version": {9, 1, false},
@@ -78,7 +79,7 @@ var layoutHeaderV4 = wireLayout{256, 252, map[string]fieldLayout{
 // HeaderV3Wire is the packed 256-byte wire representation.
 type HeaderV3Wire [256]byte
 
-var layoutHeaderV3 = wireLayout{256, 252, map[string]fieldLayout{
+var layoutHeaderV3 = wireLayout{256, 252, []SignatureAlgorithm{SignatureNONE, SignatureSECP192R1, SignatureSECP256R1}, map[string]fieldLayout{
 	"magic":             {0, 8, false},
 	"version":           {8, 1, false},
 	"signature_version": {9, 1, false},
@@ -99,7 +100,7 @@ var layoutHeaderV3 = wireLayout{256, 252, map[string]fieldLayout{
 // HeaderV2Wire is the packed 256-byte wire representation.
 type HeaderV2Wire [256]byte
 
-var layoutHeaderV2 = wireLayout{256, 252, map[string]fieldLayout{
+var layoutHeaderV2 = wireLayout{256, 252, nil, map[string]fieldLayout{
 	"magic":        {0, 8, false},
 	"version":      {8, 1, false},
 	"reserved1":    {9, 3, false},
@@ -117,7 +118,7 @@ var layoutHeaderV2 = wireLayout{256, 252, map[string]fieldLayout{
 // HeaderV1Wire is the packed 512-byte wire representation.
 type HeaderV1Wire [512]byte
 
-var layoutHeaderV1 = wireLayout{512, 508, map[string]fieldLayout{
+var layoutHeaderV1 = wireLayout{512, 508, nil, map[string]fieldLayout{
 	"magic":        {0, 8, false},
 	"version":      {8, 1, false},
 	"reserved1":    {9, 3, false},
@@ -136,7 +137,7 @@ var layoutHeaderV1 = wireLayout{512, 508, map[string]fieldLayout{
 // DeviceIdentityV1Wire is the packed 256-byte wire representation.
 type DeviceIdentityV1Wire [256]byte
 
-var layoutDeviceIdentityV1 = wireLayout{256, 252, map[string]fieldLayout{
+var layoutDeviceIdentityV1 = wireLayout{256, 252, []SignatureAlgorithm{SignatureNONE, SignatureSECP192R1, SignatureSECP256R1}, map[string]fieldLayout{
 	"magic":             {0, 8, false},
 	"record_version":    {8, 1, false},
 	"signature_version": {9, 1, false},

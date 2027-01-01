@@ -24,7 +24,7 @@ _META_BARE_RE = re.compile(r"<!--\s*(\w+)\s*-->")
 
 # A definition block must name exactly one of these; the rest qualify it.
 _PRIMARY_KEYS = {"STRUCT", "ENUM", "CONSTANTS", "UNION"}
-_KNOWN_KEYS = _PRIMARY_KEYS | {"SIZE", "VERSION", "CRC_FIELD", "CRC_COVERAGE", "C_PREFIX", "PY_CLASS"}
+_KNOWN_KEYS = _PRIMARY_KEYS | {"SIZE", "VERSION", "CRC_FIELD", "CRC_COVERAGE", "SIGNATURES", "C_PREFIX", "PY_CLASS"}
 
 # Regex for C type with optional array: uint8_t[32], char[8], int64_t
 _TYPE_RE = re.compile(r"^(\w+?)(\[(\d+)\])?$")
@@ -87,6 +87,7 @@ def _parse_struct_table(
                 f"'{metadata['CRC_COVERAGE']}' (expected START-END)"
             )
         crc_coverage = (int(parts[0]), int(parts[1]))
+    signatures = [n.strip() for n in metadata.get("SIGNATURES", "").split(",") if n.strip()]
 
     # Find column indices
     col_idx = {c: i for i, c in enumerate(columns)}
@@ -148,6 +149,7 @@ def _parse_struct_table(
         version=version,
         crc_field=crc_field,
         crc_coverage=crc_coverage,
+        signatures=signatures,
         fields=fields,
     )
 

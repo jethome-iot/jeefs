@@ -18,6 +18,7 @@ from .constants_generated import (
     EEPROM_DEVID_MAGIC,
     EEPROM_FIELDS_DEVICEIDENTITYV1,
     SIGNATURE_SIZES,
+    SIGNATURES_DEVICEIDENTITYV1,
     SignatureAlgorithm,
 )
 from .header import _pack_bounded, _unpack_string
@@ -45,6 +46,7 @@ class DeviceIdentityV1:
     timestamp: int = 0
 
     RECORD_VERSION = RECORD_VERSION
+    SIGNATURES = SIGNATURES_DEVICEIDENTITYV1
 
     def __post_init__(self) -> None:
         if not isinstance(self.signature_algorithm, SignatureAlgorithm):
@@ -63,6 +65,8 @@ class DeviceIdentityV1:
             limit = _FIELDS[name][1]
             if value and len(value.encode("utf-8")) > limit:
                 errors.append(f"{name} too long: {len(value.encode('utf-8'))} bytes (max {limit})")
+        if self.signature_algorithm not in self.SIGNATURES:
+            errors.append(f"{self.signature_algorithm.name} is not allowed in record v{self.RECORD_VERSION}")
         expected = SIGNATURE_SIZES.get(self.signature_algorithm, 0)
         if self.signature_algorithm != SignatureAlgorithm.NONE:
             if len(self.signature) != expected:
@@ -75,7 +79,17 @@ class DeviceIdentityV1:
         return errors
 
     def to_bytes(self) -> bytes:
-        """Serialize into the 256-byte record (reserved space zeroed)."""
+        """Serialize into the 256-byte record (reserved space zeroed).
+
+        Raises ValueError for an algorithm this record version may not carry
+        and for a signature longer than its field: writing either would run
+        over the timestamp and the CRC and still seal a valid-looking record.
+        """
+        if self.signature_algorithm not in self.SIGNATURES:
+            raise ValueError(f"{self.signature_algorithm.name} is not allowed in record v{self.RECORD_VERSION}")
+        field_size = _FIELDS["signature"][1]
+        if len(self.signature) > field_size:
+            raise ValueError(f"signature is {len(self.signature)} bytes, the field holds {field_size}")
         rec = bytearray(RECORD_SIZE)
         rec[0:8] = EEPROM_DEVID_MAGIC
         rec[8] = self.RECORD_VERSION
@@ -108,6 +122,8 @@ class DeviceIdentityV1:
             sig_algo = SignatureAlgorithm.from_int(data[9])
         except ValueError as e:
             raise ValueError(f"Unknown signature_version: {data[9]}") from e
+        if sig_algo not in cls.SIGNATURES:
+            raise ValueError(f"signature_version {data[9]} is not allowed in record v{cls.RECORD_VERSION}")
 
         def get_str(name: str) -> str:
             off, sz = _FIELDS[name]

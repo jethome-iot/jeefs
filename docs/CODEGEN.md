@@ -74,6 +74,12 @@ The validator refuses gaps or overlaps in the byte layout, sizes that do
 not match their types, multi-byte fields without explicit endianness and
 misplaced CRC fields — before anything is generated.
 
+A layout with a `signature_version` field names the algorithms it may carry
+in `<!-- SIGNATURES: NONE, SECP192R1, ... -->`. The validator refuses an
+algorithm whose signature does not fit the layout's `signature` field; the
+generators emit the set for every language, and the libraries check against
+it instead of against the whole algorithm enum.
+
 ## No other regeneration paths
 
 CMake deliberately has **no** codegen target: the manual command above

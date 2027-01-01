@@ -4,6 +4,7 @@ package jeefs
 import (
 	"bytes"
 	"encoding/binary"
+	"slices"
 )
 
 type view struct {
@@ -90,14 +91,29 @@ func (v view) SetString(name, value string) error {
 	return nil
 }
 
-// SignatureAlgorithm interprets the stored algorithm; unknown bytes are errors.
+// signatureSize returns the algorithm's signature length, or false when the
+// layout may not carry it: known to another layout is not enough, a longer
+// signature would run over the fields behind.
+func (l wireLayout) signatureSize(a SignatureAlgorithm) (int, bool) {
+	if !slices.Contains(l.signatures, a) {
+		return 0, false
+	}
+	return signatureSize(a)
+}
+
+// SignatureAlgorithm interprets the stored algorithm; bytes that are unknown or
+// not allowed in this layout are errors.
 func (v view) SignatureAlgorithm() (SignatureAlgorithm, error) {
 	f, e := v.field("signature_version")
 	if e != nil {
 		return 0, e
 	}
+	l, e := v.layout()
+	if e != nil {
+		return 0, e
+	}
 	a := SignatureAlgorithm(f[0])
-	if _, ok := signatureSize(a); !ok {
+	if _, ok := l.signatureSize(a); !ok {
 		return 0, ErrValue
 	}
 	return a, nil
@@ -119,13 +135,17 @@ func (v view) Signature() ([]byte, error) {
 
 // SetSignature stores exactly the algorithm's signature length and zero-pads its tail.
 func (v view) SetSignature(a SignatureAlgorithm, signature []byte) error {
-	n, ok := signatureSize(a)
-	if !ok || len(signature) != n {
-		return ErrValue
+	l, e := v.layout()
+	if e != nil {
+		return e
 	}
 	f, e := v.field("signature")
 	if e != nil {
 		return e
+	}
+	n, ok := l.signatureSize(a)
+	if !ok || len(signature) != n {
+		return ErrValue
 	}
 	alg, e := v.field("signature_version")
 	if e != nil {
@@ -179,7 +199,7 @@ func (v view) Bytes() ([]byte, error) {
 	out := bytes.Clone(v.b[:l.size])
 	if signature, ok := l.fields["signature"]; ok {
 		algorithm := l.fields["signature_version"]
-		if n, known := signatureSize(SignatureAlgorithm(out[algorithm.offset])); known {
+		if n, known := l.signatureSize(SignatureAlgorithm(out[algorithm.offset])); known {
 			clear(out[signature.offset+n : signature.offset+signature.size])
 		}
 	}

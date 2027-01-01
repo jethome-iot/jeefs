@@ -7,7 +7,7 @@ func DetectRecord(b []byte) bool {
 	if len(b) < layoutDeviceIdentityV1.size || string(b[:8]) != WireDEVID_MAGIC+"\x00" || b[8] != 1 {
 		return false
 	}
-	_, ok := signatureSize(SignatureAlgorithm(b[9]))
+	_, ok := layoutDeviceIdentityV1.signatureSize(SignatureAlgorithm(b[9]))
 	return ok
 }
 

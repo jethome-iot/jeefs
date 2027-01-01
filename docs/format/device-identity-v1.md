@@ -33,6 +33,7 @@ EEPROM), ONIE TlvInfo, Raspberry Pi HAT, Toradex config block.
 <!-- SIZE: 256 -->
 <!-- CRC_FIELD: crc32 -->
 <!-- CRC_COVERAGE: 0-251 -->
+<!-- SIGNATURES: NONE, SECP192R1, SECP256R1 -->
 
 | Offset  | Size | Field             | Type        | Endianness    | Description                                |
 |---------|------|-------------------|-------------|---------------|--------------------------------------------|

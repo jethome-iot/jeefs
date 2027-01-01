@@ -226,6 +226,11 @@ impl JeepromHeaderV3 {
     }
 }
 
+impl JeepromHeaderV3 {
+    /// Signature algorithms this layout may carry.
+    pub const SIGNATURES: &'static [SignatureAlgorithm] = &[SignatureAlgorithm::NONE, SignatureAlgorithm::SECP192R1, SignatureAlgorithm::SECP256R1];
+}
+
 /// JEEPROMHeaderv4 (256 bytes)
 #[repr(C, packed)]
 #[derive(Clone, Copy)]
@@ -282,6 +287,11 @@ impl JeepromHeaderV4 {
     }
 }
 
+impl JeepromHeaderV4 {
+    /// Signature algorithms this layout may carry.
+    pub const SIGNATURES: &'static [SignatureAlgorithm] = &[SignatureAlgorithm::NONE, SignatureAlgorithm::SECP192R1, SignatureAlgorithm::SECP256R1];
+}
+
 /// DeviceIdentityV1 (256 bytes)
 #[repr(C, packed)]
 #[derive(Clone, Copy)]
@@ -334,6 +344,11 @@ impl DeviceIdentityV1 {
     pub fn crc32(&self) -> u32 {
         u32::from_le(self.crc32)
     }
+}
+
+impl DeviceIdentityV1 {
+    /// Signature algorithms this layout may carry.
+    pub const SIGNATURES: &'static [SignatureAlgorithm] = &[SignatureAlgorithm::NONE, SignatureAlgorithm::SECP192R1, SignatureAlgorithm::SECP256R1];
 }
 
 /// JEEFSFileHeaderv1 (28 bytes)
