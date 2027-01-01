@@ -78,18 +78,31 @@ class _DeviceIdentity:
             limit = self.FIELDS[name][1]
             if value and len(value.encode("utf-8")) > limit:
                 errors.append(f"{name} too long: {len(value.encode('utf-8'))} bytes (max {limit})")
-        if self.signature_algorithm not in self.SIGNATURES:
-            errors.append(f"{self.signature_algorithm.name} is not allowed in record v{self.RECORD_VERSION}")
-        expected = SIGNATURE_SIZES.get(self.signature_algorithm, 0)
-        if self.signature_algorithm != SignatureAlgorithm.NONE:
+        try:
+            algorithm = self._allowed_algorithm()
+        except ValueError as e:
+            errors.append(str(e))
+            return errors
+        expected = SIGNATURE_SIZES[algorithm]
+        if algorithm != SignatureAlgorithm.NONE:
             if len(self.signature) != expected:
                 errors.append(
-                    f"signature size mismatch: {self.signature_algorithm.name} "
+                    f"signature size mismatch: {algorithm.name} "
                     f"expects {expected} bytes, got {len(self.signature)}"
                 )
         elif self.signature:
             errors.append("signature provided but signature_algorithm is NONE")
         return errors
+
+    def _allowed_algorithm(self) -> SignatureAlgorithm:
+        """The algorithm, or ValueError when this record version may not carry it.
+
+        The attribute may have been assigned a plain int after construction.
+        """
+        algorithm = SignatureAlgorithm.from_int(self.signature_algorithm)
+        if algorithm not in self.SIGNATURES:
+            raise ValueError(f"{algorithm.name} is not allowed in record v{self.RECORD_VERSION}")
+        return algorithm
 
     def _check_signature(self) -> None:
         """Refuse a signature this record version cannot hold.
@@ -97,8 +110,7 @@ class _DeviceIdentity:
         Writing one would run over the timestamp and the CRC and still seal
         a valid-looking record.
         """
-        if self.signature_algorithm not in self.SIGNATURES:
-            raise ValueError(f"{self.signature_algorithm.name} is not allowed in record v{self.RECORD_VERSION}")
+        self._allowed_algorithm()
         field_size = self.FIELDS["signature"][1]
         if len(self.signature) > field_size:
             raise ValueError(f"signature is {len(self.signature)} bytes, the field holds {field_size}")
@@ -213,11 +225,10 @@ class DeviceIdentityV2(_DeviceIdentity):
 
     def _check_signature(self) -> None:
         super()._check_signature()
-        expected = SIGNATURE_SIZES[self.signature_algorithm]
+        algorithm = self._allowed_algorithm()
+        expected = SIGNATURE_SIZES[algorithm]
         if len(self.signature) != expected:
-            raise ValueError(
-                f"{self.signature_algorithm.name} expects a signature of {expected} bytes, got {len(self.signature)}"
-            )
+            raise ValueError(f"{algorithm.name} expects a signature of {expected} bytes, got {len(self.signature)}")
 
     def _encode(self) -> bytearray:
         if not 0 <= self.key_id <= 0xFF:

@@ -167,6 +167,16 @@ class TestV2Refusals:
             with pytest.raises(ValueError):
                 obj.to_bytes()
 
+    @pytest.mark.parametrize("cls", [DeviceIdentityV1, DeviceIdentityV2, EEPROMHeaderV3, EEPROMHeaderV4])
+    def test_plain_int_assigned_after_construction(self, cls):
+        unallowed = 2 if cls is DeviceIdentityV2 else 3
+        for algorithm, message in ((unallowed, "not allowed"), (99, "Unknown value=99")):
+            obj = cls(signature=bytes(64))
+            obj.signature_algorithm = algorithm
+            assert any(message in e for e in obj.validate())
+            with pytest.raises(ValueError, match=message):
+                obj.to_bytes()
+
 
 class TestSigningBytes:
     @pytest.mark.parametrize("version", [3, 4])

@@ -202,28 +202,27 @@ class EEPROMHeaderV3:
         """
         errors: list[str] = []
 
-        # Validate signature algorithm
+        # Validate signature algorithm and size. The attribute may have been
+        # assigned a plain int after construction.
         try:
-            SignatureAlgorithm.from_int(int(self.signature_algorithm))
+            algorithm = SignatureAlgorithm.from_int(self.signature_algorithm)
         except ValueError as e:
             errors.append(str(e))
-
-        # The enum knows algorithms of every layout; this one may carry only
-        # those that fit its signature field
-        if self.signature_algorithm not in self.SIGNATURES:
-            errors.append(f"{self.signature_algorithm.name} is not allowed in header v{self.VERSION}")
-
-        # Validate signature size matches algorithm
-        expected_size = SIGNATURE_SIZES.get(self.signature_algorithm, 0)
-        if self.signature_algorithm != SignatureAlgorithm.NONE:
-            if len(self.signature) != expected_size:
-                errors.append(
-                    f"Signature size mismatch: "
-                    f"algorithm {self.signature_algorithm.name} expects "
-                    f"{expected_size} bytes, got {len(self.signature)}"
-                )
-        elif self.signature and len(self.signature) > 0:
-            errors.append("Signature provided but signature_algorithm is NONE")
+        else:
+            # The enum knows algorithms of every layout; this one may carry
+            # only those that fit its signature field
+            if algorithm not in self.SIGNATURES:
+                errors.append(f"{algorithm.name} is not allowed in header v{self.VERSION}")
+            expected_size = SIGNATURE_SIZES[algorithm]
+            if algorithm != SignatureAlgorithm.NONE:
+                if len(self.signature) != expected_size:
+                    errors.append(
+                        f"Signature size mismatch: "
+                        f"algorithm {algorithm.name} expects "
+                        f"{expected_size} bytes, got {len(self.signature)}"
+                    )
+            elif self.signature:
+                errors.append("Signature provided but signature_algorithm is NONE")
 
         # String field lengths: boardname/boardversion are NUL-terminated
         # (31 usable bytes); serial/usid/cpuid are bounded strings (RFC #13,
