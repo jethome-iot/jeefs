@@ -80,6 +80,22 @@ static std::vector<uint8_t> read_vector(const char *path, size_t size) {
     return raw;
 }
 
+static void test_device_id_vectors() {
+    for (const char *path: {VECTORS_DIR "/devid_signing_v3.bin", VECTORS_DIR "/devid_signing_v4.bin"}) {
+        const auto raw = read_vector(path, 256 + 256 + JEEFS_DEVID_SIGNING_SIZE);
+        const auto message =
+                jeefs::DeviceIdView(raw.data() + 256, 256).signing_bytes(jeefs::HeaderView(raw.data(), 256));
+        assert(message.has_value());
+        assert(memcmp(message->data(), raw.data() + 512, message->size()) == 0);
+    }
+    for (const char *path: {VECTORS_DIR "/devid_reject_v1_secp384r1.bin", VECTORS_DIR "/devid_reject_v2_secp256r1.bin",
+                            VECTORS_DIR "/devid_reject_version3.bin"})
+        assert(!jeefs::DeviceIdView(read_vector(path, 256)).detect().has_value());
+    const auto damaged = read_vector(VECTORS_DIR "/devid_reject_v2_crc.bin", 256);
+    assert(jeefs::DeviceIdView(damaged).detect().value_or(-1) == 2);
+    assert(!jeefs::DeviceIdView(damaged).verify_crc());
+}
+
 static void test_device_id_record_v2() {
     // header, record and the message the signature covers, back to back
     const auto raw = read_vector(VECTORS_DIR "/devid_signing_v4.bin", 256 + 256 + JEEFS_DEVID_SIGNING_SIZE);
@@ -123,6 +139,7 @@ int main() {
     make_blank_image();
     test_device_id_record();
     test_device_id_record_v2();
+    test_device_id_vectors();
 
     // C symbols visible in the same TU (fails to compile on guard collision).
     static_assert(JEEFS_FILE_NAME_LENGTH == 15, "C macro must be visible");
