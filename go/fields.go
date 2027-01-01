@@ -15,10 +15,11 @@ type view struct {
 
 func (v view) layout() (wireLayout, error) {
 	if v.record {
-		if !DetectRecord(v.b) {
+		if v.version == 0 || DetectRecordVersion(v.b) != v.version {
 			return wireLayout{}, ErrRecord
 		}
-		return layoutDeviceIdentityV1, nil
+		l, _ := recordLayout(v.version)
+		return l, nil
 	}
 	l, e := headerBytes(v.b)
 	if e != nil {
@@ -190,7 +191,8 @@ func (v view) UpdateCRC() error {
 // Bytes returns an owned, CRC-sealed serialization. Device-record reserved fields
 // and flags are zeroed in the copy. Unused signature bytes are zeroed for known
 // algorithms; unknown header algorithms remain uninterpreted. Caller memory
-// remains unchanged.
+// remains unchanged. Reserved fields and flags of a signed DeviceIdentityV2 are
+// part of the signed message: copy its raw bytes to keep the signature valid.
 func (v view) Bytes() ([]byte, error) {
 	l, e := v.layout()
 	if e != nil {

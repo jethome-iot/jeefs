@@ -187,7 +187,7 @@ func verifyRecord(b, raw []byte) error {
 		return e
 	}
 	version, e := requiredInt(m, "record_version")
-	if e != nil || version != 1 {
+	if e != nil || version != 1 && version != 2 {
 		return fmt.Errorf("wrong record version")
 	}
 	size, e := requiredInt(m, "record_size")
@@ -204,6 +204,9 @@ func verifyRecord(b, raw []byte) error {
 	}
 	if !r.VerifyCRC() {
 		return fmt.Errorf("record CRC")
+	}
+	if got, e := r.Version(); e != nil || int(got) != version {
+		return fmt.Errorf("record version mismatch")
 	}
 	fields, e := parse(m["fields"])
 	if e != nil {
@@ -243,7 +246,18 @@ func verifyRecord(b, raw []byte) error {
 	if e != nil || !bytes.Equal(sig, signature) {
 		return fmt.Errorf("record signature mismatch")
 	}
-	if !bytes.Equal(b[180+len(signature):244], make([]byte, 64-len(signature))) {
+	field := b[180:244]
+	if version == 2 {
+		field = b[148:244]
+		keyID, e := byteValue(fields, "key_id")
+		if e != nil {
+			return e
+		}
+		if got, e := r.KeyID(); e != nil || got != keyID {
+			return fmt.Errorf("record key_id mismatch")
+		}
+	}
+	if !bytes.Equal(field[len(signature):], make([]byte, len(field)-len(signature))) {
 		return fmt.Errorf("record signature padding")
 	}
 	return nil

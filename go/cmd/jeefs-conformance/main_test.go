@@ -66,16 +66,22 @@ func TestGoldenAndRecord(t *testing.T) {
 			t.Fatal("accepted corrupt file header")
 		}
 	}
-	b, e := os.ReadFile("../../../test-vectors/vectors/devid_record_v1.bin")
-	if e != nil {
-		t.Fatal(e)
-	}
-	raw, e := os.ReadFile("../../../test-vectors/vectors/devid_record_v1.json")
-	if e != nil {
-		t.Fatal(e)
-	}
-	if e := verifyRecord(b, raw); e != nil {
-		t.Fatal(e)
+	for _, name := range []string{"devid_record_v1", "devid_record_v2", "devid_record_v2_secp384r1"} {
+		b, e := os.ReadFile("../../../test-vectors/vectors/" + name + ".bin")
+		if e != nil {
+			t.Fatal(e)
+		}
+		raw, e := os.ReadFile("../../../test-vectors/vectors/" + name + ".json")
+		if e != nil {
+			t.Fatal(e)
+		}
+		if e := verifyRecord(b, raw); e != nil {
+			t.Fatal(name, e)
+		}
+		b[20] ^= 1
+		if verifyRecord(b, raw) == nil {
+			t.Fatal("accepted corrupt record")
+		}
 	}
 }
 
