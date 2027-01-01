@@ -158,6 +158,10 @@ def generate_signing(spec: dict) -> dict[str, bytes]:
     """
     header = spec["header"]["fields"]
     record = spec["record"]["fields"]
+    # An empty MAC is six zero bytes in the header, and so in the message
+    mac = _parse_mac(header["mac"]) or bytes(6)
+    if len(mac) != 6:
+        raise ValueError(f"mac of {len(mac)} bytes, the field holds 6")
     message = b"".join(
         (
             b"JHDEVID\x00",
@@ -168,7 +172,7 @@ def generate_signing(spec: dict) -> dict[str, bytes]:
             bytes(2 + 54),
             _pack_bounded(header["usid"], 32),
             _pack_bounded(header["cpuid"], 32),
-            _parse_mac(header["mac"]),
+            mac,
         )
     )
     return {
