@@ -11,8 +11,10 @@ GPL-2.0-or-later / Apache-2.0.
   boardname, board_serial, usid/cpuid, MAC, ECDSA signature);
   v3 is the fielded production format, v1/v2 are obsolete but parseable.
 - **Device identity** (model, serial, hardware revision of the *product*)
-  is the signed 256-byte [DeviceIdentityV1](docs/format/device-identity-v1.md)
-  record, stored as the reserved file `device.id`.
+  is a signed 256-byte record, stored as the reserved file `device.id`:
+  [version 2](docs/format/device-identity-v2.md) with a P-384 signature,
+  [version 1](docs/format/device-identity-v1.md) with P-192/P-256. See
+  [Moving to device.id v2](docs/DEVICE_ID_V2.md).
 - **Meter calibration** of a measuring board is the JSON file `meter.cal`
   ([format](docs/format/meter-calibration-v1.md),
   [schema](docs/format/meter-calibration-v1.schema.json)).

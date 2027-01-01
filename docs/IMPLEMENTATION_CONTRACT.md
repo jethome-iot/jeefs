@@ -10,7 +10,7 @@ planned) gate on this contract from day one. The byte-level ground truth is
 | Level | Contents | Required in |
 |-------|----------|-------------|
 | **Core** | header parsing/building — pure functions over byte buffers | every port |
-| **Record** | DeviceIdentityV1 (`device.id`) operations | every port |
+| **Record** | device identity record (`device.id`, v1 and v2) operations | every port |
 | **FS** | linked-list file storage (format/list/add/read/write/delete) | C/C++ and Rust; optional for a new port |
 
 ## Core operations
@@ -37,20 +37,37 @@ Every port provides these over raw byte buffers, with no I/O dependency:
   (every byte usable, NUL optional at full length, printable ASCII by
   convention — content validation is the producer's concern). All
   multi-byte fields decode little-endian on any host endianness.
-- **signature_version interpretation** — an unknown byte is an error **at
-  the interpretation point** (the enum constructor or accessor), never in
+- **signature_version interpretation** — an unknown byte, or an algorithm
+  the layout may not carry, is an error **at the interpretation point** (the enum constructor or accessor), never in
   `detect_version` or CRC verification. Full-parse APIs that construct
   typed models (Python `from_bytes`) perform interpretation and therefore
   reject unknown values; byte-view APIs (C struct access, Rust zero-copy,
   C++ views) defer the error to the accessor. Both shapes are conformant.
+  The allowed set belongs to the layout (the `SIGNATURES` line of its spec),
+  not to the shared enum: P-384 is known to the enum and is an error in a
+  header. Storing a signature checks the set and the exact length.
 
 ## Record operations
 
-- **detect / verify_crc / update_crc / init** for the 256-byte
-  DeviceIdentityV1 record, gated on the `"JHDEVID\0"` magic.
+- **detect / verify_crc / update_crc / init** for the 256-byte device
+  identity record, gated on the `"JHDEVID\0"` magic. Detection tells the
+  caller the record version; creating a record gives version 1 unless the
+  caller names version 2. A port never converts one version into the other.
 - Strictness is *deliberately harder than headers* (spec-mandated): an
-  unknown `record_version` **or** `signature_version` is a detect/parse
-  failure — no forward-compatibility guessing.
+  unknown `record_version`, **or** a `signature_version` the record version
+  may not carry, is a detect/parse failure — no forward-compatibility
+  guessing. Version 1 carries 0, 1, 2; version 2 carries 0 and 3.
+- **set signature** — stores an algorithm with its signature, or the
+  algorithm alone with the field zeroed. Anything the layout may not carry is
+  refused without touching the record.
+- **key_id** (version 2) is stored and returned as it is. No value is an
+  error and none has a meaning to the library.
+- **signing bytes** (version 2) — the 218-byte message of
+  [device-identity-v2.md](format/device-identity-v2.md), built from the stored
+  header and record. It is an error when the header is not a complete v3/v4,
+  the record is not a v2 stating `SECP384R1`, or the header has no `cpuid`. An
+  empty `usid` or `mac` is not an error, and CRCs are not checked here. No
+  port hashes, signs or verifies.
 - Reserved space (`reserved1`, `reserved2`, `flags` bits): zeroed on
   write, ignored on read — non-zero reserved content is never treated as
   corruption.
@@ -99,7 +116,8 @@ Conformance is not a claim, it is the following tests passing in CI:
 | NxN cross-language matrix | every generator × every verifier × every committed header vector (v1-v4, minimal + max-length bounded) produce and accept identical bytes |
 | Golden images (v3 and v4) | full FS + header images verified by all five languages, byte-stable across commits |
 | `generate_vectors.py --check` (CI + prek) | committed vector binaries never drift from their JSON descriptions |
-| Committed record vector | `devid_record_v1.bin` parsed by all five languages against the JSON expectations |
+| Committed record vectors | `devid_record_*.bin` parsed by all five languages, `devid_reject_*.bin` refused by all five |
+| Signing vectors | `devid_signing_v3/v4`: all five languages build the same 218-byte message; Go also verifies the signature |
 | Per-language unit suites | ctest (C/C++), pytest, cargo test, go test — erased buffers, unknown versions, CRC gates, bounded round-trips, byte-level LE locks |
 | FS mutation vectors (`fs_vectors/*.ops`) | every port implementing FS applies the same scenario — format, append, `device.id` insert, overwrite, delete, claim, corruption, gates — and must produce the same operation journal and the same image bytes as the C core. A port that also implements the bounded-RAM locator answers the `walk` op: the terminal state, the number of header reads it took, the located file's offset, size and CRC, and whether the streamed payload verified. A port supplies a runner that executes the compiled program described in `tests/cross-language/ops_program.py` — it never parses the scenario text, because one hand-written parser per language is how the existing runners came to disagree (#119) |
 | Differential fuzzing (`fuzz_fs_diff`) | the same operation stream is applied to the C core and the Rust port on byte-identical images; libFuzzer steers it toward untaken paths, and any difference in a return value or a single image byte aborts the run. The stream includes the bounded-RAM locator, so the two walkers are compared on the same generated images |
@@ -114,7 +132,8 @@ Conformance is not a claim, it is the following tests passing in CI:
 | is_empty | `jeefs_header_is_empty` | `HeaderView::is_empty` | `header_is_empty` | `header_is_empty` | `HeaderIsEmpty` |
 | bounded strings | raw bytes (caller-decoded) | `strnlen` views | `_pack_bounded`/`_unpack_string` | `str_from_bytes` | `String`/`SetString` |
 | LE on BE hosts | `jeefs_endian.h` | via C core | `<` struct formats | generated `from_le` accessors | `encoding/binary.LittleEndian` |
-| record ops | `jeefs_devid.h` | `DeviceIdView`/`DeviceIdBuffer` | `DeviceIdentityV1` | `devid` module | `NewRecord`/`InitRecord` |
+| record ops | `jeefs_devid.h` | `DeviceIdView`/`DeviceIdBuffer` | `DeviceIdentityV1`/`V2`, `parse_device_identity` | `devid` module | `NewRecord`/`InitRecordVersion` |
+| signing bytes | `jeefs_devid_signing_bytes` | `DeviceIdView::signing_bytes` | `devid_signing_bytes` | `devid_signing_bytes` | `RecordSigningBytes` |
 | header build | `init` + struct writes | `HeaderBuffer` + struct access | `EEPROMHeaderV3`/`V4` | `initialize_header` + byte ops | `InitHeader` + checked setters |
 
 Optional per-port extras (not required by the contract): the Python and
@@ -146,7 +165,8 @@ Known, accepted deviations:
 3. Wire both into the CMake matrix; every committed vector must pass
    N×N against all existing languages.
 4. Add golden verifiers for both golden images (v3 and v4).
-5. Parse the committed record vector.
+5. Parse the committed record vectors, refuse the rejection ones, and build
+   the message of the signing vectors.
 6. Unit-test: erased buffers (both fills), unknown header/record/signature
    versions, CRC corruption, a full-width bounded-string round-trip, and a
    byte-level little-endian decode lock.

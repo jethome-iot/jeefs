@@ -11,8 +11,8 @@ work is tracked in GitHub issues and milestones. The 2026-08 audit backlog
   version through the RFC process. v1/v2 are **obsolete** — never written
   anew, kept parseable as a basis for future formats; v3 is the fielded
   production format; **v4 (board-scoped) is current**.
-- **The DeviceIdentityV1 record** (`device.id`) is wire-stable the same way;
-  changes only via a new `record_version`.
+- **The device identity record** (`device.id`) is wire-stable the same way;
+  changes only via a new `record_version`. Versions 1 and 2 are both valid.
 - **The meter calibration file** (`meter.cal`, JSON) is stable the same
   way: any change to its keys arrives as a new `format_version`; a new
   chip adds a `chip` value and its body without one.
@@ -65,7 +65,8 @@ enforced by every port instead of inherited from each one's string type;
 **the Rust walker** (#109), which closes Rust/C parity — a firmware too
 small to buffer its EEPROM no longer has to link the C core; and **one
 parser for the mutation scenarios** (#119), which the Go port needed
-before it added a third. Fuzzing
+before it added a third; **`device.id` v2** with a P-384 signature, a key
+number and a defined signed message, in all five languages. Fuzzing
 evidence accrues by the calendar, so campaigns keep running in the
 background while the steps below proceed.
 

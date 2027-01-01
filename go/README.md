@@ -1,6 +1,6 @@
 # JEEFS/Go
 
-Native identity header and DeviceIdentityV1 support, with no cgo, I/O or
+Native identity header and `device.id` record support, with no cgo, I/O or
 external dependencies. Go 1.26 or newer. Module:
 `github.com/jethome-iot/jeefs/go`. The module has not yet been released;
 use this checkout locally until a module version is published.
@@ -38,13 +38,21 @@ but incomplete header is an error. CRC validity is a separate concern.
 `VerifyCRC` and `SignatureAlgorithm` explicitly. Unknown header signature
 algorithms remain detectable and CRC-checkable, but interpretation fails.
 
-`NewRecord` and `DetectRecord` require a complete DeviceIdentityV1 and
-reject unknown record/signature versions. Use `InitRecord` to initialize,
+`NewRecord` and `DetectRecord` require a complete device identity record and
+reject unknown record versions and signature algorithms the record version may
+not carry. `record.Version()` is 1 or 2. Use `InitRecord` to initialize a
+version 1 record, `InitRecordVersion` to name the version,
 `record.VerifyCRC()` to verify. Nonzero reserved content is accepted on
 read. `record.Bytes()` zeroes reserved fields/flags in an owned copy and
 seals its CRC; it does not alter the original memory. Serialization also
 zeroes unused signature bytes for known algorithms in headers and records.
 Unknown header algorithms remain uninterpreted.
+
+A version 2 record carries a P-384 signature and `KeyID`, the number of the
+signing key. `RecordSigningBytes` builds the message the signature covers from
+the stored header and record. To keep a signature valid, copy the stored bytes
+of a record instead of using `Bytes`: reserved fields are signed too. See
+[Moving to device.id v2](../docs/DEVICE_ID_V2.md).
 
 Views alias caller buffers and revalidate on every operation. Do not mutate
 or share the backing memory concurrently. Setters invalidate stored CRC.
