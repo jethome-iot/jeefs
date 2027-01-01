@@ -111,8 +111,10 @@ SignatureAlgorithm.SECP384R1  # 3 (96-byte signature, DeviceIdentityV2 only)
 from jeefs import DeviceIdentityV2, parse_device_identity
 
 identity = parse_device_identity(raw)  # DeviceIdentityV1 or DeviceIdentityV2
-identity.verify_crc(raw)
-isinstance(identity, DeviceIdentityV2)  # has key_id and a P-384 signature
+if not identity.verify_crc(raw):
+    raise ValueError("device.id is damaged")
+if isinstance(identity, DeviceIdentityV2):
+    print(identity.key_id, identity.signature_algorithm)  # SECP384R1, or NONE: not signed
 ```
 
 `DeviceIdentityV2.signing_bytes(header)` and `devid_signing_bytes(header, record)`

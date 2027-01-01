@@ -151,8 +151,11 @@ the field values and, as hex, the header, the record and the message. The public
 in them belongs to the vectors: never trust it anywhere else.
 
 `key_id` tells a verifier with several public keys which one to use, `0` = not
-stated. What the numbers mean is up to the caller. An unsigned v2 record is valid too:
-leave out steps 2 to 4.
+stated. What the numbers mean is up to the caller.
+
+An unsigned v2 record is valid too. In step 2 create the record and set the strings,
+but neither the algorithm nor `key_id`; leave out steps 3 and 4; in step 5 store the
+timestamp and refresh the CRC.
 
 ## Verifying a v2 signature
 
