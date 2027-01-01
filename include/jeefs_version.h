@@ -4,10 +4,10 @@
 #ifndef JEEFS_VERSION_H
 #define JEEFS_VERSION_H
 
-#define JEEFS_VERSION "0.11.1"
+#define JEEFS_VERSION "0.12.0"
 #define JEEFS_VERSION_MAJOR 0
-#define JEEFS_VERSION_MINOR 11
-#define JEEFS_VERSION_PATCH 1
+#define JEEFS_VERSION_MINOR 12
+#define JEEFS_VERSION_PATCH 0
 
 #ifdef __cplusplus
 extern "C" {
