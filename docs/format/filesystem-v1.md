@@ -124,7 +124,8 @@ as the EEPROM header:
    when the byte was 0.
 
 The reserved name `device.id`
-([device-identity-v1.md](device-identity-v1.md)) is the one exception:
+([device-identity-v1.md](device-identity-v1.md),
+[device-identity-v2.md](device-identity-v2.md)) is the one exception:
 it is inserted as the **first** file — the existing chain shifts up by
 the file's span and every moved link is rewritten — so a boot
 environment can read the device identity as a bounded prefix of the

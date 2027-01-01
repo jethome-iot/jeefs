@@ -1,5 +1,9 @@
 # DeviceIdentityV1 (256 bytes)
 
+Record version 2 ([device-identity-v2.md](device-identity-v2.md)) carries an
+ECDSA P-384 signature. This version stays valid, and is what a device written
+with it keeps.
+
 ## Motivation
 
 A device may contain several boards with their own EEPROM (the CPU module —
@@ -67,9 +71,11 @@ EEPROM), ONIE TlvInfo, Raspberry Pi HAT, Toradex config block.
   them; the device MAC is taken from the cpuboard header. A real MAC pool, if
   ever needed, arrives with a new `record_version`.
 - Signature: same ECDSA infrastructure (algorithms, keys, signature service) as
-  the header. What data is signed, how it is verified and by whom is outside
-  the scope of this spec — a firmware/production concern. The spec defines
-  only the field layout and the `signature_version` algorithm enum.
+  the header. P-384 (`signature_version` 3) does not fit the 64-byte field and is
+  a parse error here; it needs record version 2. What data is signed, how it is
+  verified and by whom is outside the scope of this spec — a
+  firmware/production concern. The spec defines only the field layout and the
+  `signature_version` algorithm enum.
 - `hw_revision` format: dot-separated numbers with an optional trailing
   letter suffix encoding the device variant (e.g. `1.2`, `1.2a`). Firmware
   identifies the hardware by `device_model` and `hw_revision`; no numeric

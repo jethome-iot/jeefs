@@ -21,11 +21,13 @@ class SignatureAlgorithm(IntEnum):
         NONE: No signature (0)
         SECP192R1: ECDSA secp192r1/NIST P-192, r‖s (1)
         SECP256R1: ECDSA secp256r1/NIST P-256, r‖s (2)
+        SECP384R1: ECDSA secp384r1/NIST P-384, r‖s (3)
     """
 
     NONE = 0
     SECP192R1 = 1
     SECP256R1 = 2
+    SECP384R1 = 3
 
     @classmethod
     def from_int(cls, value: int) -> "SignatureAlgorithm":
@@ -42,12 +44,16 @@ SIGNATURE_SIZES: dict[SignatureAlgorithm, int] = {
     SignatureAlgorithm.NONE: 0,
     SignatureAlgorithm.SECP192R1: 48,
     SignatureAlgorithm.SECP256R1: 64,
+    SignatureAlgorithm.SECP384R1: 96,
 }
 """Signature byte size per algorithm (raw r||s format)."""
 
 # Signature algorithms each layout may carry
 SIGNATURES_DEVICEIDENTITYV1: frozenset[SignatureAlgorithm] = frozenset(
     {SignatureAlgorithm.NONE, SignatureAlgorithm.SECP192R1, SignatureAlgorithm.SECP256R1}
+)
+SIGNATURES_DEVICEIDENTITYV2: frozenset[SignatureAlgorithm] = frozenset(
+    {SignatureAlgorithm.NONE, SignatureAlgorithm.SECP384R1}
 )
 SIGNATURES_JEEPROMHEADERV3: frozenset[SignatureAlgorithm] = frozenset(
     {SignatureAlgorithm.NONE, SignatureAlgorithm.SECP192R1, SignatureAlgorithm.SECP256R1}
@@ -63,6 +69,7 @@ EEPROM_BOARDVERSION_LENGTH = 31
 EEPROM_CPUID_LENGTH = 32
 EEPROM_DEVICE_ID_FILENAME = "device.id"
 EEPROM_DEVID_MAGIC = b"JHDEVID\x00"
+EEPROM_DEVID_SIGNING_SIZE = 218
 EEPROM_EMPTYBYTE = 0x00
 EEPROM_ERASEDBYTE = 0xFF
 EEPROM_FILE_NAME_LENGTH = 15
@@ -168,6 +175,23 @@ EEPROM_FIELDS_DEVICEIDENTITYV1: dict[str, tuple[int, int]] = {
     "flags": (92, 2),
     "reserved2": (94, 86),
     "signature": (180, 64),
+    "timestamp": (244, 8),
+    "crc32": (252, 4),
+}
+
+# Field offsets and sizes for DeviceIdentityV2
+EEPROM_FIELDS_DEVICEIDENTITYV2: dict[str, tuple[int, int]] = {
+    "magic": (0, 8),
+    "record_version": (8, 1),
+    "signature_version": (9, 1),
+    "key_id": (10, 1),
+    "reserved1": (11, 1),
+    "device_model": (12, 32),
+    "device_serial": (44, 32),
+    "hw_revision": (76, 16),
+    "flags": (92, 2),
+    "reserved2": (94, 54),
+    "signature": (148, 96),
     "timestamp": (244, 8),
     "crc32": (252, 4),
 }

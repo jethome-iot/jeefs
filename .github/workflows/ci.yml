@@ -189,6 +189,7 @@ jobs:
                     ../docs/format/header-v3.md \
                     ../docs/format/header-v4.md \
                     ../docs/format/device-identity-v1.md \
+                    ../docs/format/device-identity-v2.md \
                     ../docs/format/filesystem-v1.md \
             --validate-only
 

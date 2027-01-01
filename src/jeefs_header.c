@@ -123,6 +123,8 @@ int jeefs_signature_size(int algorithm) {
             return JEEFS_SIG_SECP192R1_SIZE;
         case JEEFS_SIG_SECP256R1:
             return JEEFS_SIG_SECP256R1_SIZE;
+        case JEEFS_SIG_SECP384R1:
+            return JEEFS_SIG_SECP384R1_SIZE;
         default:
             return -1;
     }
