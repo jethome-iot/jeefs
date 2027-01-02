@@ -109,6 +109,10 @@ the message is built.
 | Rust | `devid_init_version(…, 2)` | `devid_set_signature(…, SECP384R1, &[])` | `devid_signing_bytes()` | `devid_set_signature()` | `devid_update_crc()` |
 | Go | `InitRecordVersion(…, 2)` | `SetSignatureAlgorithm()` | `RecordSigningBytes()` | `SetSignature()` | `UpdateCRC()` |
 
+The strings, `key_id` and the timestamp are struct fields in C and C++, attributes in
+Python, and `SetString()`, `SetKeyID()` and `SetTimestamp()` in Go. The Rust crate has no
+setters for them: write the bytes at the offsets of the `DeviceIdentityV2` fields.
+
 ```c
 uint8_t record[256], message[JEEFS_DEVID_SIGNING_SIZE], signature[96];
 
@@ -141,6 +145,29 @@ message = identity.signing_bytes(header)  # EEPROMHeaderV3/V4 or the stored byte
 identity.signature = sign_p384_sha384(message)  # yours
 identity.timestamp = now
 record = identity.to_bytes()
+```
+
+```rust
+use core::mem::offset_of;
+use jeefs_header::{
+    devid_init_version, devid_set_signature, devid_signing_bytes, devid_update_crc,
+    DeviceIdentityV2, SignatureAlgorithm,
+};
+
+let mut record = [0u8; 256];
+devid_init_version(&mut record, 2);
+let at = offset_of!(DeviceIdentityV2, device_serial);
+record[at..at + serial.len()].copy_from_slice(serial); // at most 32 bytes
+record[offset_of!(DeviceIdentityV2, key_id)] = 1;
+devid_set_signature(&mut record, SignatureAlgorithm::SECP384R1, &[]);
+let message = devid_signing_bytes(header, &record)?; // None: for example, no cpuid
+
+let signature = sign_p384_sha384(&message); // yours
+
+devid_set_signature(&mut record, SignatureAlgorithm::SECP384R1, &signature);
+let at = offset_of!(DeviceIdentityV2, timestamp);
+record[at..at + 8].copy_from_slice(&now.to_le_bytes()); // now: i64
+devid_update_crc(&mut record);
 ```
 
 A signer that holds only the values does not need an EEPROM: in Python a header
