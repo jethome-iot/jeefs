@@ -81,6 +81,23 @@ static std::vector<uint8_t> read_vector(const char *path, size_t size) {
 }
 
 static void test_device_id_vectors() {
+    const auto unsigned_raw = read_vector(VECTORS_DIR "/devid_record_v2.bin", 256);
+    const jeefs::DeviceIdView unsigned_record(unsigned_raw);
+    assert(unsigned_record.detect().value_or(-1) == 2);
+    assert(unsigned_record.verify_crc());
+    assert(unsigned_record.key_id().value_or(0xFF) == 0);
+    assert(unsigned_record.record_v2().signature_version == JEEFS_SIG_NONE);
+
+    const auto signed_raw = read_vector(VECTORS_DIR "/devid_record_v2_secp384r1.bin", 256);
+    const jeefs::DeviceIdView signed_record(signed_raw);
+    assert(signed_record.detect().value_or(-1) == 2);
+    assert(signed_record.verify_crc());
+    assert(signed_record.key_id().value_or(0) == 1);
+    assert(signed_record.record_v2().signature_version == JEEFS_SIG_SECP384R1);
+    assert(signed_record.device_model() == "JetHub-D2");
+    assert(signed_record.device_serial() == "DSN-2026-000440");
+    assert(signed_record.hw_revision() == "1.2a");
+
     for (const char *path: {VECTORS_DIR "/devid_signing_v3.bin", VECTORS_DIR "/devid_signing_v4.bin"}) {
         const auto raw = read_vector(path, 256 + 256 + JEEFS_DEVID_SIGNING_SIZE);
         const auto message =
