@@ -5,6 +5,7 @@
 <!-- VERSION: 4 -->
 <!-- CRC_FIELD: crc32 -->
 <!-- CRC_COVERAGE: 0-251 -->
+<!-- SIGNATURES: NONE, SECP192R1, SECP256R1 -->
 
 | Offset  | Size | Field             | Type         | Endianness    | Description                          |
 |---------|------|-------------------|--------------|---------------|--------------------------------------|
@@ -31,7 +32,8 @@
   RFC [#26](https://github.com/jethome-iot/jeefs/issues/26) split the
   identity model, and a v4 header is **explicitly board-scoped**. Device
   identity lives in the `device.id` record
-  ([device-identity-v1.md](device-identity-v1.md)), never in the header.
+  ([device-identity-v1.md](device-identity-v1.md),
+  [device-identity-v2.md](device-identity-v2.md)), never in the header.
 - `board_serial` (offset 76, the v3 `serial` field renamed): the serial
   number of **this board**. In v3 the field is historically ambiguous
   (fielded devices carry a device serial there); the version byte tells the

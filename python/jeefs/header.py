@@ -20,6 +20,8 @@ from .constants import (
     EEPROM_MAGIC,
     EEPROM_PARTITION_SIZE,
     SIGNATURE_SIZES,
+    SIGNATURES_JEEPROMHEADERV3,
+    SIGNATURES_JEEPROMHEADERV4,
     SignatureAlgorithm,
 )
 
@@ -164,6 +166,7 @@ class EEPROMHeaderV3:
     # Pinned literal: this class parses/writes header v3 regardless of the
     # repo-wide current version (EEPROM_HEADER_VERSION is 4 since RFC #56)
     VERSION = 3
+    SIGNATURES = SIGNATURES_JEEPROMHEADERV3
 
     # Device identity fields
     boardname: str = ""
@@ -199,23 +202,27 @@ class EEPROMHeaderV3:
         """
         errors: list[str] = []
 
-        # Validate signature algorithm
+        # Validate signature algorithm and size. The attribute may have been
+        # assigned a plain int after construction.
         try:
-            SignatureAlgorithm.from_int(int(self.signature_algorithm))
+            algorithm = SignatureAlgorithm.from_int(self.signature_algorithm)
         except ValueError as e:
             errors.append(str(e))
-
-        # Validate signature size matches algorithm
-        expected_size = SIGNATURE_SIZES.get(self.signature_algorithm, 0)
-        if self.signature_algorithm != SignatureAlgorithm.NONE:
-            if len(self.signature) != expected_size:
-                errors.append(
-                    f"Signature size mismatch: "
-                    f"algorithm {self.signature_algorithm.name} expects "
-                    f"{expected_size} bytes, got {len(self.signature)}"
-                )
-        elif self.signature and len(self.signature) > 0:
-            errors.append("Signature provided but signature_algorithm is NONE")
+        else:
+            # The enum knows algorithms of every layout; this one may carry
+            # only those that fit its signature field
+            if algorithm not in self.SIGNATURES:
+                errors.append(f"{algorithm.name} is not allowed in header v{self.VERSION}")
+            expected_size = SIGNATURE_SIZES[algorithm]
+            if algorithm != SignatureAlgorithm.NONE:
+                if len(self.signature) != expected_size:
+                    errors.append(
+                        f"Signature size mismatch: "
+                        f"algorithm {algorithm.name} expects "
+                        f"{expected_size} bytes, got {len(self.signature)}"
+                    )
+            elif self.signature:
+                errors.append("Signature provided but signature_algorithm is NONE")
 
         # String field lengths: boardname/boardversion are NUL-terminated
         # (31 usable bytes); serial/usid/cpuid are bounded strings (RFC #13,
@@ -354,6 +361,8 @@ class EEPROMHeaderV3:
         # Parse signature algorithm
         sig_ver_byte = data[EEPROM_FIELDS_V3["signature_version"][0]]
         sig_algo = SignatureAlgorithm.from_int(sig_ver_byte)
+        if sig_algo not in cls.SIGNATURES:
+            raise ValueError(f"signature_version {sig_ver_byte} is not allowed in header v{cls.VERSION}")
 
         # Parse string fields
         def get_str(field_name: str) -> str:
@@ -486,6 +495,7 @@ class EEPROMHeaderV4(EEPROMHeaderV3):
     """
 
     VERSION = 4
+    SIGNATURES = SIGNATURES_JEEPROMHEADERV4
     SERIAL_LABEL = "board_serial"
 
     def __init__(self, *args, board_serial: str | None = None, **kwargs):

@@ -2,8 +2,10 @@
 # SPDX-License-Identifier: (GPL-2.0+ or Apache-2.0)
 """Generate reference .bin files from .json test vector descriptions.
 
-Each .json in vectors/ describes a header; this script produces the
-matching .bin (raw binary header) next to it.
+Each .json in vectors/ describes a board header, a device.id record or the
+message a device.id signature covers; this script produces the matching .bin
+next to it. A signing vector also repeats the three byte strings as hex inside
+its .json, and the script keeps them current.
 
 Usage:
     python generate_vectors.py              # generate all
@@ -14,6 +16,7 @@ Usage:
 from __future__ import annotations
 
 import binascii
+import hashlib
 import json
 import struct
 import sys
@@ -79,9 +82,9 @@ FIELDS_V4 = [
 
 VERSION_FIELDS = {1: FIELDS_V1, 2: FIELDS_V2, 3: FIELDS_V3, 4: FIELDS_V4}
 
-# DeviceIdentityV1 record (docs/format/device-identity-v1.md) — its own
-# layout, not a header version
-FIELDS_DEVID = [
+# Device identity records (docs/format/device-identity-v*.md) — their own
+# layouts, not header versions
+FIELDS_DEVID_V1 = [
     ("magic", 0, 8),
     ("record_version", 8, 1),
     ("signature_version", 9, 1),
@@ -96,27 +99,88 @@ FIELDS_DEVID = [
     ("crc32", 252, 4),
 ]
 
+FIELDS_DEVID_V2 = [
+    ("magic", 0, 8),
+    ("record_version", 8, 1),
+    ("signature_version", 9, 1),
+    ("key_id", 10, 1),
+    ("reserved1", 11, 1),
+    ("device_model", 12, 32),
+    ("device_serial", 44, 32),
+    ("hw_revision", 76, 16),
+    ("flags", 92, 2),
+    ("reserved2", 94, 54),
+    ("signature", 148, 96),
+    ("timestamp", 244, 8),
+    ("crc32", 252, 4),
+]
+
 
 def generate_record(spec: dict) -> bytes:
-    """Build a DeviceIdentityV1 record from a .json description."""
+    """Build a device identity record from a .json description.
+
+    A rejection vector (one with "expect") may name a version no layout
+    exists for, and may state a wrong CRC in "stored_crc32".
+    """
     data = spec["fields"]
+    version = spec.get("record_version", 1)
+    layout = {name: (off, size) for name, off, size in (FIELDS_DEVID_V2 if version == 2 else FIELDS_DEVID_V1)}
     buf = bytearray(256)
     buf[0:8] = b"JHDEVID\x00"
-    buf[8] = spec.get("record_version", 1)
+    buf[8] = version
     buf[9] = data.get("signature_version", 0)
+    if "key_id" in data:
+        buf[layout["key_id"][0]] = data["key_id"]
     for name in ("device_model", "device_serial", "hw_revision"):
-        for fname, offset, size in FIELDS_DEVID:
-            if fname == name:
-                buf[offset : offset + size] = _pack_bounded(data.get(name, ""), size)
-                break
-    sig_hex = data.get("signature_hex", "")
-    if sig_hex:
-        sig = bytes.fromhex(sig_hex)
-        buf[180 : 180 + len(sig)] = sig
+        offset, size = layout[name]
+        buf[offset : offset + size] = _pack_bounded(data.get(name, ""), size)
+    sig = bytes.fromhex(data.get("signature_hex", ""))
+    offset, size = layout["signature"]
+    if len(sig) > size:
+        raise ValueError(f"signature of {len(sig)} bytes does not fit the {size}-byte field")
+    buf[offset : offset + len(sig)] = sig
     struct.pack_into("<q", buf, 244, data.get("timestamp", 0))
     crc = binascii.crc32(bytes(buf[:252])) & 0xFFFFFFFF
+    if "stored_crc32" in spec:
+        stored = int(spec["stored_crc32"], 16)
+        if stored == crc:
+            raise ValueError("stored_crc32 is the right CRC")
+        crc = stored
     struct.pack_into("<I", buf, 252, crc)
     return bytes(buf)
+
+
+def generate_signing(spec: dict) -> dict[str, bytes]:
+    """Build a header, a v2 record and the message the signature covers.
+
+    The message is put together from the field values and not cut out of the
+    two structures, so that it checks their offsets as well.
+    """
+    header = spec["header"]["fields"]
+    record = spec["record"]["fields"]
+    # An empty MAC is six zero bytes in the header, and so in the message
+    mac = _parse_mac(header["mac"]) or bytes(6)
+    if len(mac) != 6:
+        raise ValueError(f"mac of {len(mac)} bytes, the field holds 6")
+    message = b"".join(
+        (
+            b"JHDEVID\x00",
+            bytes([2, record["signature_version"], record["key_id"], 0]),
+            _pack_bounded(record["device_model"], 32),
+            _pack_bounded(record["device_serial"], 32),
+            _pack_bounded(record["hw_revision"], 16),
+            bytes(2 + 54),
+            _pack_bounded(header["usid"], 32),
+            _pack_bounded(header["cpuid"], 32),
+            mac,
+        )
+    )
+    return {
+        "header": generate_binary(spec["header"]),
+        "record": generate_record(spec["record"]),
+        "signing_bytes": message,
+        "sha384": hashlib.sha384(message).digest(),
+    }
 
 
 def _pack_string(value: str, size: int) -> bytes:
@@ -210,20 +274,32 @@ def main() -> None:
         with open(json_path) as f:
             spec = json.load(f)
 
-        if spec.get("struct") == "DeviceIdentityV1":
+        stale_hex = False
+        if spec.get("struct") == "DeviceIdentitySigning":
+            parts = generate_signing(spec)
+            bin_data = parts["header"] + parts["record"] + parts["signing_bytes"]
+            hex_data = {name: value.hex() for name, value in parts.items()}
+            stale_hex = spec.get("hex") != hex_data
+            spec["hex"] = hex_data
+        elif spec.get("struct", "").startswith("DeviceIdentity"):
             bin_data = generate_record(spec)
         else:
             bin_data = generate_binary(spec)
         bin_path = json_path.with_suffix(".bin")
         if check_mode:
             committed = bin_path.read_bytes() if bin_path.exists() else None
-            if committed != bin_data:
+            if stale_hex:
+                drifted.append(json_path.name)
+                print(f"  {stem}: DRIFT — the hex in {json_path.name} does not match its fields")
+            elif committed != bin_data:
                 drifted.append(bin_path.name)
                 print(f"  {stem}: DRIFT — committed {bin_path.name} does not match its .json")
             else:
                 print(f"  {stem}: OK")
         else:
             bin_path.write_bytes(bin_data)
+            if stale_hex:
+                json_path.write_text(json.dumps(spec, indent=4, ensure_ascii=False) + "\n")
             print(f"  {stem}: {len(bin_data)} bytes -> {bin_path.name}")
 
     if filter_name and matched == 0:

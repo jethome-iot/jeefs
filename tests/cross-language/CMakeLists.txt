@@ -290,6 +290,10 @@ endif()
 if(GO_EXECUTABLE)
     add_test(NAME golden_go_verify COMMAND ${GO_golden} ${GOLDEN_BIN} ${GOLDEN_JSON})
     add_test(NAME golden_go_verify_v4 COMMAND ${GO_golden} ${GOLDEN_BIN_V4} ${GOLDEN_JSON_V4})
-    add_test(NAME record_go_verify COMMAND ${GO_record}
-        ${VECTORS_DIR}/devid_record_v1.bin ${VECTORS_DIR}/devid_record_v1.json)
+    file(GLOB RECORD_JSONS CONFIGURE_DEPENDS ${VECTORS_DIR}/devid_record_*.json)
+    foreach(record_json ${RECORD_JSONS})
+        get_filename_component(record ${record_json} NAME_WE)
+        add_test(NAME record_go_verify_${record} COMMAND ${GO_record}
+            ${VECTORS_DIR}/${record}.bin ${record_json})
+    endforeach()
 endif()

@@ -73,12 +73,24 @@ headers v3/v4 ([filesystem-v1.md](filesystem-v1.md)), not free space.
 | 0     | NONE      | 0              | No signature                       |
 | 1     | SECP192R1 | 48             | ECDSA secp192r1/NIST P-192, r‖s  |
 | 2     | SECP256R1 | 64             | ECDSA secp256r1/NIST P-256, r‖s  |
+| 3     | SECP384R1 | 96             | ECDSA secp384r1/NIST P-384, r‖s  |
 
 - Stored in the `signature_version` byte at offset 9 of headers v3/v4 and of
-  the DeviceIdentityV1 record ([device-identity-v1.md](device-identity-v1.md)).
+  the device identity records ([device-identity-v1.md](device-identity-v1.md),
+  [device-identity-v2.md](device-identity-v2.md)).
+- Each layout carries only the algorithms whose signature fits its field. A
+  value that is valid in another layout is as much an error as an unknown one:
+
+  | Layout                 | Signature field | Allowed values |
+  |------------------------|-----------------|----------------|
+  | header v3, v4          | 64 bytes @ 180  | 0, 1, 2        |
+  | DeviceIdentityV1       | 64 bytes @ 180  | 0, 1, 2        |
+  | DeviceIdentityV2       | 96 bytes @ 148  | 0, 3           |
+
 - Signature is raw `r || s` concatenation (not DER-encoded).
 - `secp192r1`: bytes 180-227 used (48B), bytes 228-243 are zeros.
 - `secp256r1`: bytes 180-243 fully used (64B).
+- `secp384r1`: bytes 148-243 of DeviceIdentityV2 fully used (96B).
 
 ## Named Constants
 
@@ -89,7 +101,7 @@ headers v3/v4 ([filesystem-v1.md](filesystem-v1.md)), not free space.
 | MAGIC               | "JETHOME" | string | Magic string (7 chars, without null)    |
 | MAGIC_LENGTH        | 8         | int    | Magic field size (including null byte)  |
 | HEADER_VERSION      | 4         | int    | Current (latest) header version         |
-| SIGNATURE_FIELD_SIZE| 64        | int    | Total signature field size in bytes     |
+| SIGNATURE_FIELD_SIZE| 64        | int    | Signature field size of headers v3/v4 and DeviceIdentityV1 |
 | FILE_NAME_LENGTH    | 15        | int    | Max filename length (excluding null)    |
 | FS_VERSION          | 1         | int    | Current filesystem version              |
 | FS_VERSION_OFFSET   | 10        | int    | fs_version byte offset in the header    |

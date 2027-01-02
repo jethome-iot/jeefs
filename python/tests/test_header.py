@@ -70,15 +70,17 @@ class TestSignatureAlgorithm:
         assert SignatureAlgorithm.NONE == 0
         assert SignatureAlgorithm.SECP192R1 == 1
         assert SignatureAlgorithm.SECP256R1 == 2
+        assert SignatureAlgorithm.SECP384R1 == 3
 
     def test_from_int_valid(self):
         assert SignatureAlgorithm.from_int(0) == SignatureAlgorithm.NONE
         assert SignatureAlgorithm.from_int(1) == SignatureAlgorithm.SECP192R1
         assert SignatureAlgorithm.from_int(2) == SignatureAlgorithm.SECP256R1
+        assert SignatureAlgorithm.from_int(3) == SignatureAlgorithm.SECP384R1
 
     def test_from_int_invalid_raises(self):
-        with pytest.raises(ValueError, match="Unknown value=3"):
-            SignatureAlgorithm.from_int(3)
+        with pytest.raises(ValueError, match="Unknown value=4"):
+            SignatureAlgorithm.from_int(4)
 
         with pytest.raises(ValueError, match="Unknown value=255"):
             SignatureAlgorithm.from_int(255)
@@ -95,6 +97,7 @@ class TestSignatureAlgorithm:
         assert SIGNATURE_SIZES[SignatureAlgorithm.NONE] == 0
         assert SIGNATURE_SIZES[SignatureAlgorithm.SECP192R1] == 48
         assert SIGNATURE_SIZES[SignatureAlgorithm.SECP256R1] == 64
+        assert SIGNATURE_SIZES[SignatureAlgorithm.SECP384R1] == 96
 
 
 # --- MAC parsing ---

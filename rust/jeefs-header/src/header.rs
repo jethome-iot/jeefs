@@ -105,6 +105,51 @@ pub fn header_is_empty(data: &[u8]) -> Option<bool> {
     Some(data[12..size - 4].iter().all(|&b| b == 0))
 }
 
+/// Interpret a `signature_version` byte for a layout that may carry only
+/// `allowed`. An algorithm the enum knows but the layout may not hold is as
+/// much an error as an unknown one: its signature would not fit the field.
+pub(crate) fn signature_for_layout(
+    byte: u8,
+    allowed: &[SignatureAlgorithm],
+) -> Result<SignatureAlgorithm, u8> {
+    let algorithm = SignatureAlgorithm::from_u8(byte)?;
+    if allowed.contains(&algorithm) {
+        Ok(algorithm)
+    } else {
+        Err(byte)
+    }
+}
+
+/// Store an algorithm and its raw r‖s signature in a header v3/v4; the rest
+/// of the signature field is zeroed. Returns `false` and leaves the buffer
+/// untouched when there is no complete v3/v4 header, the layout may not
+/// carry the algorithm, or the signature is not exactly its size. The CRC is
+/// not refreshed: call [`update_crc`] when done.
+pub fn header_set_signature(
+    data: &mut [u8],
+    algorithm: SignatureAlgorithm,
+    signature: &[u8],
+) -> bool {
+    let allowed = match detect_version(data) {
+        Some(3) => JeepromHeaderV3::SIGNATURES,
+        Some(4) => JeepromHeaderV4::SIGNATURES,
+        _ => return false,
+    };
+    // v3 and v4 share the tail layout.
+    const OFFSET: usize = core::mem::offset_of!(JeepromHeaderV4, signature);
+    if data.len() < core::mem::size_of::<JeepromHeaderV4>()
+        || !allowed.contains(&algorithm)
+        || signature.len() != algorithm.signature_size()
+    {
+        return false;
+    }
+    let field = &mut data[OFFSET..OFFSET + SIGNATURE_FIELD_SIZE];
+    field.fill(0);
+    field[..signature.len()].copy_from_slice(signature);
+    data[core::mem::offset_of!(JeepromHeaderV4, signature_version)] = algorithm as u8;
+    true
+}
+
 /// Update the CRC32 field in a mutable header buffer. Returns `true` on success.
 pub fn update_crc(data: &mut [u8]) -> bool {
     let ver = match detect_version(data) {
@@ -230,7 +275,7 @@ impl JeepromHeaderV3 {
     }
 
     pub fn signature_algorithm(&self) -> Result<SignatureAlgorithm, u8> {
-        SignatureAlgorithm::from_u8(self.signature_version)
+        signature_for_layout(self.signature_version, Self::SIGNATURES)
     }
 }
 
@@ -264,7 +309,7 @@ impl JeepromHeaderV4 {
     }
 
     pub fn signature_algorithm(&self) -> Result<SignatureAlgorithm, u8> {
-        SignatureAlgorithm::from_u8(self.signature_version)
+        signature_for_layout(self.signature_version, Self::SIGNATURES)
     }
 }
 

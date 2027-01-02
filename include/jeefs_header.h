@@ -79,6 +79,35 @@ int jeefs_header_init(uint8_t *data, size_t len, int version);
 int jeefs_header_is_empty(const uint8_t *data, size_t len);
 
 /*
+ * Size of a raw r||s signature for an algorithm of JEEFSSignatureAlgorithm:
+ * 0 for NONE, -1 for an algorithm this library does not know.
+ */
+int jeefs_signature_size(int algorithm);
+
+/* May a layout carry the algorithm? `allowed` is its JEEFS_SIGNATURES_* mask. */
+static inline int jeefs_signature_allowed(uint32_t allowed, int algorithm) {
+    return algorithm >= 0 && algorithm < 32 && ((allowed >> algorithm) & 1u) != 0;
+}
+
+/*
+ * Interpret the signature_version byte of a header v3/v4. Returns the
+ * algorithm (0 = not signed), or -1 when there is no complete v3/v4 header
+ * or the byte names an algorithm this layout may not carry. Detection and
+ * CRC verification never look at the byte, so this is where an unknown
+ * algorithm becomes an error.
+ */
+int jeefs_header_signature_algorithm(const uint8_t *data, size_t len);
+
+/*
+ * Store an algorithm and its raw r||s signature in a header v3/v4; the rest
+ * of the signature field is zeroed. Returns 0 on success. Returns -1 and
+ * leaves the buffer untouched when there is no complete v3/v4 header, the
+ * layout may not carry the algorithm, or sig_len is not the algorithm's size.
+ * The CRC is not refreshed: call jeefs_header_update_crc() when done.
+ */
+int jeefs_header_set_signature(uint8_t *data, size_t len, int algorithm, const uint8_t *signature, size_t sig_len);
+
+/*
  * Is this a name a caller may pass to a by-name file operation?
  * Returns 1 for 1 to JEEFS_FILE_NAME_LENGTH bytes of printable ASCII
  * (0x20-0x7E, space included), 0 otherwise — the domain

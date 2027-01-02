@@ -109,6 +109,11 @@ func FuzzPublicAPIs(f *testing.F) {
 	r := make([]byte, 256)
 	_ = InitRecord(r)
 	f.Add(r)
+	r2 := make([]byte, 512)
+	_ = InitHeader(r2, 4)
+	_ = InitRecordVersion(r2[256:], 2)
+	f.Add(r2[256:])
+	f.Add(r2)
 	f.Fuzz(func(t *testing.T, b []byte) {
 		_ = DetectVersion(b)
 		_ = VerifyCRC(b)
@@ -134,10 +139,18 @@ func FuzzPublicAPIs(f *testing.F) {
 			_, _ = r.Bytes()
 			_ = r.SetString("device_model", "x")
 			_ = r.SetTimestamp(-1)
+			_, _ = r.KeyID()
+			_ = r.SetKeyID(1)
+			_ = r.SetSignatureAlgorithm(SignatureSECP384R1)
 			_ = r.UpdateCRC()
+		}
+		_, _ = RecordSigningBytes(b, b)
+		if len(b) > 256 {
+			_, _ = RecordSigningBytes(b[:256], b[256:])
 		}
 		// None of these constructors may panic, whatever the input length/content.
 		_ = InitHeader(b, 4)
 		_ = InitRecord(b)
+		_ = InitRecordVersion(b, 2)
 	})
 }

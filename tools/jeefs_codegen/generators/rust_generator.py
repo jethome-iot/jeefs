@@ -212,6 +212,19 @@ def _generate_le_accessors(s: StructDef) -> str:
     return "\n".join(lines)
 
 
+def _generate_signatures(s: StructDef, enum: EnumDef) -> str:
+    """The algorithms a layout may carry, as an associated constant."""
+    members = ", ".join(f"{enum.py_class}::{name}" for name in s.signatures)
+    return "\n".join(
+        [
+            f"impl {_c_name_to_rust(s.name)} {{",
+            "    /// Signature algorithms this layout may carry.",
+            f"    pub const SIGNATURES: &'static [{enum.py_class}] = &[{members}];",
+            "}",
+        ]
+    )
+
+
 def _generate_struct_debug_impl(s: StructDef) -> str:
     """Generate a manual Debug impl since #[derive(Debug)] doesn't work with packed structs containing arrays > 32."""
     rust_name = _c_name_to_rust(s.name)
@@ -286,6 +299,10 @@ def generate_rust_module(spec: FormatSpec) -> str:
         if le_accessors:
             sections.append("")
             sections.append(le_accessors)
+        if s.signatures:
+            enum = next(e for e in spec.enums if any("signature size" in m.extra for m in e.members))
+            sections.append("")
+            sections.append(_generate_signatures(s, enum))
 
     # Name mapping comment for cross-referencing with C
     sections.append("")

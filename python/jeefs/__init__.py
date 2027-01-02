@@ -16,7 +16,7 @@ from .constants import (
     SIGNATURE_SIZES,
     SignatureAlgorithm,
 )
-from .devid import DeviceIdentityV1
+from .devid import DeviceIdentityV1, DeviceIdentityV2, devid_signing_bytes, parse_device_identity
 from .header import EEPROMHeaderV3, EEPROMHeaderV4, detect_version, header_is_empty, parse_mac_string
 from .image import DEVICE_ID_FILENAME, ImageFile, ParsedImage, build_image, parse_image
 
@@ -27,6 +27,9 @@ __all__ = [
     "build_image",
     "parse_image",
     "DeviceIdentityV1",
+    "DeviceIdentityV2",
+    "devid_signing_bytes",
+    "parse_device_identity",
     "EEPROMHeaderV3",
     "detect_version",
     "header_is_empty",

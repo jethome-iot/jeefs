@@ -18,7 +18,7 @@ simply the way to fix that diff.
 
 | Role | Files |
 |------|-------|
-| Source of truth (edit these) | `docs/format/header-common.md`, `header-v1.md`, `header-v2.md`, `header-v3.md`, `header-v4.md`, `device-identity-v1.md`, `filesystem-v1.md` |
+| Source of truth (edit these) | `docs/format/header-common.md`, `header-v1.md`, `header-v2.md`, `header-v3.md`, `header-v4.md`, `device-identity-v1.md`, `device-identity-v2.md`, `filesystem-v1.md` |
 | Generated (never edit by hand) | `include/jeefs_generated.h`, `python/jeefs/constants_generated.py`, `rust/jeefs-header/src/generated.rs`, `go/generated.go` |
 | Generator | `tools/jeefs_codegen/` (parser, validator, per-language generators) |
 
@@ -54,7 +54,7 @@ cd tools && python3 -m jeefs_codegen \
     --specs ../docs/format/header-common.md ../docs/format/header-v1.md \
             ../docs/format/header-v2.md ../docs/format/header-v3.md \
             ../docs/format/header-v4.md ../docs/format/device-identity-v1.md \
-            ../docs/format/filesystem-v1.md \
+            ../docs/format/device-identity-v2.md ../docs/format/filesystem-v1.md \
     --c-output ../include/jeefs_generated.h \
     --py-output ../python/jeefs/constants_generated.py \
     --rs-output ../rust/jeefs-header/src/generated.rs \
@@ -73,6 +73,12 @@ git add docs/format include/jeefs_generated.h \
 The validator refuses gaps or overlaps in the byte layout, sizes that do
 not match their types, multi-byte fields without explicit endianness and
 misplaced CRC fields — before anything is generated.
+
+A layout with a `signature_version` field names the algorithms it may carry
+in `<!-- SIGNATURES: NONE, SECP192R1, ... -->`. The validator refuses an
+algorithm whose signature does not fit the layout's `signature` field; the
+generators emit the set for every language, and the libraries check against
+it instead of against the whole algorithm enum.
 
 ## No other regeneration paths
 

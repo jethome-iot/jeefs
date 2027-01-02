@@ -60,6 +60,26 @@ def _generate_enum(enum: EnumDef) -> str:
     return "\n".join(lines)
 
 
+def _generate_signature_macros(spec: FormatSpec) -> str:
+    """Signature sizes, and per layout the mask of algorithms it may carry."""
+    values: dict[str, int] = {}
+    lines: list[str] = ["// --- Signature sizes in bytes ---"]
+    for enum in spec.enums:
+        for m in enum.members:
+            if "signature size" in m.extra:
+                values[m.name] = m.value
+                lines.append(f"#define {enum.c_prefix}_{m.name}_SIZE {int(m.extra['signature size'])}")
+    if not values:
+        return ""
+    lines.append("")
+    lines.append("// --- Signature algorithms each layout may carry: bit N = algorithm N ---")
+    for s in sorted(spec.structs, key=lambda s: s.name):
+        if s.signatures:
+            mask = sum(1 << values[name] for name in s.signatures)
+            lines.append(f"#define JEEFS_SIGNATURES_{s.name.upper()} 0x{mask:02X}u")
+    return "\n".join(lines)
+
+
 def _generate_struct(s: StructDef) -> str:
     lines: list[str] = []
     lines.append(f"// {s.name} ({s.total_size} bytes)")
@@ -139,6 +159,11 @@ def generate_c_header(spec: FormatSpec) -> str:
     for enum in spec.enums:
         sections.append("")
         sections.append(_generate_enum(enum))
+
+    signature_macros = _generate_signature_macros(spec)
+    if signature_macros:
+        sections.append("")
+        sections.append(signature_macros)
 
     # Packed structs
     sections.append("")

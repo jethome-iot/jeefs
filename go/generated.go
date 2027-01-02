@@ -8,8 +8,9 @@ type fieldLayout struct {
 	terminated   bool
 }
 type wireLayout struct {
-	size, crc int
-	fields    map[string]fieldLayout
+	size, crc  int
+	signatures []SignatureAlgorithm
+	fields     map[string]fieldLayout
 }
 
 // SignatureAlgorithm identifies stored signature bytes, without cryptographic verification.
@@ -19,6 +20,7 @@ const (
 	SignatureNONE      SignatureAlgorithm = 0
 	SignatureSECP192R1 SignatureAlgorithm = 1
 	SignatureSECP256R1 SignatureAlgorithm = 2
+	SignatureSECP384R1 SignatureAlgorithm = 3
 )
 
 const (
@@ -27,6 +29,7 @@ const (
 	WireCPUID_LENGTH         = 32
 	WireDEVICE_ID_FILENAME   = "device.id"
 	WireDEVID_MAGIC          = "JHDEVID"
+	WireDEVID_SIGNING_SIZE   = 218
 	WireEMPTYBYTE            = 0x00
 	WireERASEDBYTE           = 0xFF
 	WireFILE_NAME_LENGTH     = 15
@@ -50,6 +53,8 @@ func signatureSize(a SignatureAlgorithm) (int, bool) {
 		return 48, true
 	case SignatureSECP256R1:
 		return 64, true
+	case SignatureSECP384R1:
+		return 96, true
 	}
 	return 0, false
 }
@@ -57,7 +62,7 @@ func signatureSize(a SignatureAlgorithm) (int, bool) {
 // HeaderV4Wire is the packed 256-byte wire representation.
 type HeaderV4Wire [256]byte
 
-var layoutHeaderV4 = wireLayout{256, 252, map[string]fieldLayout{
+var layoutHeaderV4 = wireLayout{256, 252, []SignatureAlgorithm{SignatureNONE, SignatureSECP192R1, SignatureSECP256R1}, map[string]fieldLayout{
 	"magic":             {0, 8, false},
 	"version":           {8, 1, false},
 	"signature_version": {9, 1, false},
@@ -78,7 +83,7 @@ var layoutHeaderV4 = wireLayout{256, 252, map[string]fieldLayout{
 // HeaderV3Wire is the packed 256-byte wire representation.
 type HeaderV3Wire [256]byte
 
-var layoutHeaderV3 = wireLayout{256, 252, map[string]fieldLayout{
+var layoutHeaderV3 = wireLayout{256, 252, []SignatureAlgorithm{SignatureNONE, SignatureSECP192R1, SignatureSECP256R1}, map[string]fieldLayout{
 	"magic":             {0, 8, false},
 	"version":           {8, 1, false},
 	"signature_version": {9, 1, false},
@@ -99,7 +104,7 @@ var layoutHeaderV3 = wireLayout{256, 252, map[string]fieldLayout{
 // HeaderV2Wire is the packed 256-byte wire representation.
 type HeaderV2Wire [256]byte
 
-var layoutHeaderV2 = wireLayout{256, 252, map[string]fieldLayout{
+var layoutHeaderV2 = wireLayout{256, 252, nil, map[string]fieldLayout{
 	"magic":        {0, 8, false},
 	"version":      {8, 1, false},
 	"reserved1":    {9, 3, false},
@@ -117,7 +122,7 @@ var layoutHeaderV2 = wireLayout{256, 252, map[string]fieldLayout{
 // HeaderV1Wire is the packed 512-byte wire representation.
 type HeaderV1Wire [512]byte
 
-var layoutHeaderV1 = wireLayout{512, 508, map[string]fieldLayout{
+var layoutHeaderV1 = wireLayout{512, 508, nil, map[string]fieldLayout{
 	"magic":        {0, 8, false},
 	"version":      {8, 1, false},
 	"reserved1":    {9, 3, false},
@@ -136,7 +141,7 @@ var layoutHeaderV1 = wireLayout{512, 508, map[string]fieldLayout{
 // DeviceIdentityV1Wire is the packed 256-byte wire representation.
 type DeviceIdentityV1Wire [256]byte
 
-var layoutDeviceIdentityV1 = wireLayout{256, 252, map[string]fieldLayout{
+var layoutDeviceIdentityV1 = wireLayout{256, 252, []SignatureAlgorithm{SignatureNONE, SignatureSECP192R1, SignatureSECP256R1}, map[string]fieldLayout{
 	"magic":             {0, 8, false},
 	"record_version":    {8, 1, false},
 	"signature_version": {9, 1, false},
@@ -147,6 +152,25 @@ var layoutDeviceIdentityV1 = wireLayout{256, 252, map[string]fieldLayout{
 	"flags":             {92, 2, false},
 	"reserved2":         {94, 86, false},
 	"signature":         {180, 64, false},
+	"timestamp":         {244, 8, false},
+	"crc32":             {252, 4, false},
+}}
+
+// DeviceIdentityV2Wire is the packed 256-byte wire representation.
+type DeviceIdentityV2Wire [256]byte
+
+var layoutDeviceIdentityV2 = wireLayout{256, 252, []SignatureAlgorithm{SignatureNONE, SignatureSECP384R1}, map[string]fieldLayout{
+	"magic":             {0, 8, false},
+	"record_version":    {8, 1, false},
+	"signature_version": {9, 1, false},
+	"key_id":            {10, 1, false},
+	"reserved1":         {11, 1, false},
+	"device_model":      {12, 32, false},
+	"device_serial":     {44, 32, false},
+	"hw_revision":       {76, 16, false},
+	"flags":             {92, 2, false},
+	"reserved2":         {94, 54, false},
+	"signature":         {148, 96, false},
 	"timestamp":         {244, 8, false},
 	"crc32":             {252, 4, false},
 }}

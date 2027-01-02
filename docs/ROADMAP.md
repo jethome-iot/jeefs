@@ -11,8 +11,8 @@ work is tracked in GitHub issues and milestones. The 2026-08 audit backlog
   version through the RFC process. v1/v2 are **obsolete** — never written
   anew, kept parseable as a basis for future formats; v3 is the fielded
   production format; **v4 (board-scoped) is current**.
-- **The DeviceIdentityV1 record** (`device.id`) is wire-stable the same way;
-  changes only via a new `record_version`.
+- **The device identity record** (`device.id`) is wire-stable the same way;
+  changes only via a new `record_version`. Versions 1 and 2 are both valid.
 - **The meter calibration file** (`meter.cal`, JSON) is stable the same
   way: any change to its keys arrives as a new `format_version`; a new
   chip adds a `chip` value and its body without one.
@@ -39,6 +39,7 @@ work is tracked in GitHub issues and milestones. The 2026-08 audit backlog
 | v0.10.0 | Firmware-side images | **Rust image module re-gated on `alloc`** (#100): a `no_std` firmware with an allocator can parse and rebuild whole EEPROM images; MSRV declared (1.87); CI runs the image tests without std; in-place FS CRUD from Rust tracked in #99 |
 | v0.11.0 | Filesystem in Rust | **Allocation-free JEEFS/Rust filesystem port** — `jeefs_header::fs` in bare `no_std` (#99): format, chain iteration, read, add, overwrite, delete over a caller buffer, with the C core's rules intact; shared mutation vectors plus randomized differential scenarios (`fs_mutation_c_matches_rs`) require C and Rust to produce the same journal and the same bytes |
 | v0.11.1 | One version per repository | `version.json` now drives every package including the codegen tool, documentation shows `cargo add` / `pip install` instead of pins that go stale (enforced by `sync_version.py --check`), stale v3-era README copies removed, and the crate finally ships a README to crates.io |
+| v0.12.0 | Device identity v2, Go | **`device.id` v2** — a P-384 signature, the number of the signing key and a defined 218-byte signed message in all five languages; signature algorithms are checked per layout; **native Go port** of Core and Record (#110); **meter calibration file** `meter.cal` (#129); **filename character domain** stated and enforced by every port (#116); **Rust walker** (#109); coverage-guided differential fuzzing C↔Rust (#108), one parser for the mutation scenarios (#119), extended vector set (#107) |
 
 The consumption model settled in #25: *the environment reads the EEPROM
 itself and hands the library bytes* — every operation is a pure function
@@ -55,23 +56,13 @@ domain was settled before a port is written against the contract, and
 Rust's gaps closed before a host-side port starts. What remains is
 ordered by value.
 
-Done and on master, shipping in the next release: **the extended vector
-set** (#107); **coverage-guided differential fuzzing C↔Rust with longer
-campaigns** (#108) — `fuzz_fs_diff` drives both implementations from one
-libFuzzer input and fails on any difference in result or image bytes,
-while `fuzz/campaign.sh` runs longer than the CI smoke and records what it
-ran; **the filename character domain** (#116), stated in the spec and
-enforced by every port instead of inherited from each one's string type;
-**the Rust walker** (#109), which closes Rust/C parity — a firmware too
-small to buffer its EEPROM no longer has to link the C core; and **one
-parser for the mutation scenarios** (#119), which the Go port needed
-before it added a third. Fuzzing
-evidence accrues by the calendar, so campaigns keep running in the
-background while the steps below proceed.
+Fuzzing evidence accrues by the calendar, so campaigns
+(`fuzz/campaign.sh`) keep running in the background while the steps below
+proceed.
 
-1. **Go port** (#110) — implemented locally: Core + Record, spec-driven
-   codegen and the 5×5 matrix. Release and CI validation are pending. No
-   behavioral contract correction was required.
+1. **Go port** (#110) — Core + Record, spec-driven codegen and the 5×5
+   matrix are on master; a published module version is pending. No behavioral
+   contract correction was required.
 2. **`examples/uboot/`** (#111) — last: its value is verifying PORTING.md
    against a real embedding, which needs production integration to start.
 

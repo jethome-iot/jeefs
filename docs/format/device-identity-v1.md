@@ -1,5 +1,9 @@
 # DeviceIdentityV1 (256 bytes)
 
+Record version 2 ([device-identity-v2.md](device-identity-v2.md)) carries an
+ECDSA P-384 signature. This version stays valid, and is what a device written
+with it keeps.
+
 ## Motivation
 
 A device may contain several boards with their own EEPROM (the CPU module —
@@ -33,6 +37,7 @@ EEPROM), ONIE TlvInfo, Raspberry Pi HAT, Toradex config block.
 <!-- SIZE: 256 -->
 <!-- CRC_FIELD: crc32 -->
 <!-- CRC_COVERAGE: 0-251 -->
+<!-- SIGNATURES: NONE, SECP192R1, SECP256R1 -->
 
 | Offset  | Size | Field             | Type        | Endianness    | Description                                |
 |---------|------|-------------------|-------------|---------------|--------------------------------------------|
@@ -66,9 +71,11 @@ EEPROM), ONIE TlvInfo, Raspberry Pi HAT, Toradex config block.
   them; the device MAC is taken from the cpuboard header. A real MAC pool, if
   ever needed, arrives with a new `record_version`.
 - Signature: same ECDSA infrastructure (algorithms, keys, signature service) as
-  the header. What data is signed, how it is verified and by whom is outside
-  the scope of this spec — a firmware/production concern. The spec defines
-  only the field layout and the `signature_version` algorithm enum.
+  the header. P-384 (`signature_version` 3) does not fit the 64-byte field and is
+  a parse error here; it needs record version 2. What data is signed, how it is
+  verified and by whom is outside the scope of this spec — a
+  firmware/production concern. The spec defines only the field layout and the
+  `signature_version` algorithm enum.
 - `hw_revision` format: dot-separated numbers with an optional trailing
   letter suffix encoding the device variant (e.g. `1.2`, `1.2a`). Firmware
   identifies the hardware by `device_model` and `hw_revision`; no numeric
@@ -84,9 +91,9 @@ EEPROM), ONIE TlvInfo, Raspberry Pi HAT, Toradex config block.
   byte of the field is usable. Content validation is the producer's concern,
   not the library's.
 - Versioning: a parser encountering an unknown `record_version` returns an
-  error, and an unknown `signature_version` value (outside the enum) with a
-  known `record_version` is equally a parse error. No forward-compatibility
-  guessing.
+  error, and a `signature_version` value this record version may not carry
+  (anything but 0, 1 and 2) is equally a parse error. No
+  forward-compatibility guessing.
 - Reserved space (`reserved1`, `reserved2`, all `flags` bits): writers MUST
   write zeros; readers MUST ignore the content — never reject a record with
   non-zero reserved bytes as corrupt. Future `record_version` values are the
@@ -118,5 +125,6 @@ secp256r1 current, raw r‖s in a fixed 64-byte field) rather than Ed25519. The
 production and runtime stack is ESP32/ESP-IDF: mbedTLS — ESP-IDF's crypto
 library — does not implement Ed25519, while the ESP32 hardware ECDSA
 peripheral supports exactly P-192 and P-256 with eFuse-resident keys; Ed25519
-would be software-only with no eFuse key integration. A future algorithm, if
-ever needed, arrives as a new `signature_version` value, not a layout change.
+would be software-only with no eFuse key integration. An algorithm whose
+signature does not fit the 64-byte field arrives with a new `record_version`, as
+P-384 did in [version 2](device-identity-v2.md).

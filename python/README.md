@@ -3,8 +3,8 @@
 Pure Python library for the JEEFS EEPROM format used across JetHome
 devices. `EEPROMHeaderV4` is the current board header and `EEPROMHeaderV3`
 the fielded production one; constants and field offsets for every version
-(v1-v4) live in `jeefs.constants`. `DeviceIdentityV1` handles the signed
-`device.id` record, and `build_image` / `parse_image` assemble and read a
+(v1-v4) live in `jeefs.constants`. `DeviceIdentityV1` and `DeviceIdentityV2`
+handle the signed `device.id` record, and `build_image` / `parse_image` assemble and read a
 whole EEPROM image for provisioning tooling. No native dependencies.
 
 ## Installation
@@ -102,7 +102,25 @@ from jeefs.constants import SignatureAlgorithm
 SignatureAlgorithm.NONE       # 0
 SignatureAlgorithm.SECP192R1  # 1 (48-byte signature)
 SignatureAlgorithm.SECP256R1  # 2 (64-byte signature)
+SignatureAlgorithm.SECP384R1  # 3 (96-byte signature, DeviceIdentityV2 only)
 ```
+
+### `device.id` records
+
+```python
+from jeefs import DeviceIdentityV2, parse_device_identity
+
+identity = parse_device_identity(raw)  # DeviceIdentityV1 or DeviceIdentityV2
+if not identity.verify_crc(raw):
+    raise ValueError("device.id is damaged")
+if isinstance(identity, DeviceIdentityV2):
+    print(identity.key_id, identity.signature_algorithm)  # SECP384R1, or NONE: not signed
+```
+
+`DeviceIdentityV2.signing_bytes(header)` and `devid_signing_bytes(header, record)`
+build the message a version 2 signature covers; signing and verifying are the
+caller's. Steps and examples:
+[Moving to device.id v2](https://github.com/jethome-iot/jeefs/blob/master/docs/DEVICE_ID_V2.md).
 
 ### Constants
 
@@ -131,4 +149,6 @@ python -m pytest tests/ -v
 
 - [Header common properties](https://github.com/jethome-iot/jeefs/blob/master/docs/format/header-common.md)
 - [Header v3](https://github.com/jethome-iot/jeefs/blob/master/docs/format/header-v3.md)
+- [Device identity v1](https://github.com/jethome-iot/jeefs/blob/master/docs/format/device-identity-v1.md),
+  [v2](https://github.com/jethome-iot/jeefs/blob/master/docs/format/device-identity-v2.md)
 - [Full format spec](https://github.com/jethome-iot/jeefs/blob/master/EEPROM_FORMAT.md)

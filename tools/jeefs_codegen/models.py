@@ -49,6 +49,7 @@ class StructDef:
     version: int | None = None
     crc_field: str | None = None
     crc_coverage: tuple[int, int] | None = None  # (start, end) inclusive
+    signatures: list[str] = field(default_factory=list)  # algorithms the layout may carry
     fields: list[FieldDef] = field(default_factory=list)
 
 

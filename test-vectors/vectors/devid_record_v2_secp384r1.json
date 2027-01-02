@@ -1,0 +1,15 @@
+{
+    "struct": "DeviceIdentityV2",
+    "record_version": 2,
+    "record_size": 256,
+    "crc_coverage": 252,
+    "fields": {
+        "device_model": "JetHub-D2",
+        "device_serial": "DSN-2026-000440",
+        "hw_revision": "1.2a",
+        "signature_version": 3,
+        "key_id": 1,
+        "signature_hex": "ce3f4cfed1e9d7b281227210d228df67948211c649f362d059e53ea826f8eceed252a7e3c7c01c841556049e0ce3a4169cf44b463a88318d9e55b12266ec3179ab49cda72a481bbab78e410ccef0dabb5514ae701395ae15bd667563d0b62fb4",
+        "timestamp": 1755300000
+    }
+}

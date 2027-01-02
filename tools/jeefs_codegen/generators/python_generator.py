@@ -95,6 +95,19 @@ def _generate_constants(constants: list[ConstantDef]) -> str:
     return "\n".join(lines)
 
 
+def _generate_layout_signatures(spec: FormatSpec) -> str:
+    """Generate the set of algorithms each layout may carry."""
+    enum = next(e for e in spec.enums if any("signature size" in m.extra for m in e.members))
+    lines: list[str] = ["", "# Signature algorithms each layout may carry"]
+    for s in sorted(spec.structs, key=lambda s: s.name):
+        if s.signatures:
+            members = ", ".join(f"{enum.py_class}.{name}" for name in s.signatures)
+            lines.append(f"SIGNATURES_{s.name.upper()}: frozenset[{enum.py_class}] = frozenset(")
+            lines.append(f"    {{{members}}}")
+            lines.append(")")
+    return "\n".join(lines)
+
+
 def _generate_struct_fields(s: StructDef, current_version: int | None) -> str:
     """Generate EEPROM_FIELDS dict for a struct."""
     lines: list[str] = []
@@ -149,6 +162,9 @@ def generate_python_constants(spec: FormatSpec) -> str:
         # If this is the signature algorithm enum, generate SIGNATURE_SIZES
         if any("signature size" in m.extra for m in enum.members):
             sections.append(_generate_signature_sizes(enum))
+
+    if any(s.signatures for s in spec.structs):
+        sections.append(_generate_layout_signatures(spec))
 
     # Constants
     if spec.constants:

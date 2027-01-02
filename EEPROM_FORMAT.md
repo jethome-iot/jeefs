@@ -66,6 +66,7 @@ This provides several benefits:
 | 0     | None               | -         | 0 bytes        | No signature               |
 | 1     | ECDSA secp192r1    | NIST P-192| 48 bytes (r||s)| Legacy, 96-bit security    |
 | 2     | ECDSA secp256r1    | NIST P-256| 64 bytes (r||s)| Current, 128-bit security  |
+| 3     | ECDSA secp384r1    | NIST P-384| 96 bytes (r||s)| `device.id` v2 only, an error in a header |
 
 ### Signature Field Layout
 
@@ -256,15 +257,28 @@ struct.pack_into("<I", eeprom, 252, crc32_value)
 ## Device Identity Record (device.id)
 
 **Device** identity (model, serial, hardware revision) never lives in headers —
-it is a self-contained 256-byte signed record **DeviceIdentityV1**
+it is a self-contained 256-byte signed record
 (magic `"JHDEVID\0"`, own record_version and CRC32) stored as the reserved
-JEEFS file **`device.id`**. The tail (signature @ 180, timestamp @ 244,
-crc32 @ 252, coverage 0-251) is byte-identical to header v3. All three string
+JEEFS file **`device.id`**. There are two record versions:
+
+- **DeviceIdentityV1** carries a P-192 or P-256 signature. Its tail
+  (signature @ 180, timestamp @ 244, crc32 @ 252, coverage 0-251) is
+  byte-identical to header v3.
+- **DeviceIdentityV2** carries a P-384 signature (96 bytes @ 148) and `key_id`,
+  the number of the signing key (byte 10). The signature covers 218 bytes: the
+  record up to the signature and the `usid`, `cpuid` and `mac` of the board
+  header, so that the record alone, copied to another board, does not verify
+  there.
+
+Version 1 stays valid; neither is converted into the other. All three string
 fields are bounded; reserved space is zeroed by writers and ignored by
 readers; unknown `record_version`/`signature_version` values are parse
-errors. Canonical spec: [device-identity-v1.md](docs/format/device-identity-v1.md);
+errors. Canonical specs: [device-identity-v1.md](docs/format/device-identity-v1.md),
+[device-identity-v2.md](docs/format/device-identity-v2.md); what to call is in
+[docs/DEVICE_ID_V2.md](docs/DEVICE_ID_V2.md);
 parsers exist in C (`jeefs_devid.h`), C++ (`DeviceIdView`/`DeviceIdBuffer`),
-Python (`jeefs.DeviceIdentityV1`) and Rust (`devid_*` + accessors).
+Python (`jeefs.DeviceIdentityV1`/`V2`), Rust (`devid_*` + accessors) and Go
+(`NewRecord`).
 
 ## Meter Calibration File (meter.cal)
 

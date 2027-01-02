@@ -10,6 +10,7 @@
 #ifndef JEEFS_HEADERPP_HPP
 #define JEEFS_HEADERPP_HPP
 
+#include <array>
 #include <cstdint>
 #include <cstring>
 #include <optional>
@@ -46,6 +47,13 @@ namespace jeefs {
         bool verify_crc() const { return jeefs_header_verify_crc(data_, size_) == 0; }
         // true for a placeholder (claimed) header with no identity yet
         bool is_empty() const { return jeefs_header_is_empty(data_, size_) == 1; }
+
+        /// Signature algorithm (0 = not signed); nullopt without a v3/v4 header or when the
+        /// stored byte names an algorithm this layout may not carry.
+        std::optional<int> signature_algorithm() const {
+            int a = jeefs_header_signature_algorithm(data_, size_);
+            return a >= 0 ? std::optional(a) : std::nullopt;
+        }
 
         /// Board name (null-terminated string at offset 12, common to all versions).
         std::string_view boardname() const { return string_at(12, 32); }
@@ -128,6 +136,12 @@ namespace jeefs {
         /// Recalculate and write CRC32 into the buffer.
         bool update_crc() { return jeefs_header_update_crc(buf_.data(), buf_.size()) == 0; }
 
+        /// Store an algorithm and its raw r||s signature; false when this layout may not carry it
+        /// or the size is wrong. Refresh the CRC afterwards.
+        bool set_signature(int algorithm, const uint8_t *signature, size_t sig_len) {
+            return jeefs_header_set_signature(buf_.data(), buf_.size(), algorithm, signature, sig_len) == 0;
+        }
+
         /// Get a read-only view.
         HeaderView view() const { return HeaderView(buf_); }
 
@@ -159,13 +173,13 @@ namespace jeefs {
         std::vector<uint8_t> buf_;
     };
 
-    /// Non-owning, read-only view of a DeviceIdentityV1 record buffer.
+    /// Non-owning, read-only view of a device identity record buffer (v1 or v2).
     class DeviceIdView {
     public:
         explicit DeviceIdView(const uint8_t *data, size_t size) : data_(data), size_(size) {}
         explicit DeviceIdView(const std::vector<uint8_t> &v) : data_(v.data()), size_(v.size()) {}
 
-        /// Record version (currently 1), or nullopt when this is no record.
+        /// Record version (1 or 2), or nullopt when this is no record.
         std::optional<int> detect() const {
             int v = jeefs_devid_detect(data_, size_);
             return v >= 0 ? std::optional(v) : std::nullopt;
@@ -183,8 +197,25 @@ namespace jeefs {
         /// Hardware revision, e.g. "1.2a" (bounded string at offset 76).
         std::string_view hw_revision() const { return string_at(76, 16); }
 
-        /// Direct access (caller must check detect() first).
+        /// Signing key number (0 = not stated); nullopt unless this is a v2 record.
+        std::optional<uint8_t> key_id() const {
+            return detect() == 2 ? std::optional(record_v2().key_id) : std::nullopt;
+        }
+
+        /// The message a v2 signature covers, built with the board header of the same EEPROM;
+        /// nullopt in the cases jeefs_devid_signing_bytes() refuses.
+        std::optional<std::array<uint8_t, JEEFS_DEVID_SIGNING_SIZE>> signing_bytes(const HeaderView &header) const {
+            std::array<uint8_t, JEEFS_DEVID_SIGNING_SIZE> out;
+            if (jeefs_devid_signing_bytes(header.data(), header.size(), data_, size_, out.data(), out.size()) < 0)
+                return std::nullopt;
+            return out;
+        }
+
+        /// Direct access to a v1 record (caller must check detect() == 1 first).
         const DeviceIdentityV1 &record() const { return *reinterpret_cast<const DeviceIdentityV1 *>(data_); }
+
+        /// Direct access to a v2 record (caller must check detect() == 2 first).
+        const DeviceIdentityV2 &record_v2() const { return *reinterpret_cast<const DeviceIdentityV2 *>(data_); }
 
         const uint8_t *data() const { return data_; }
         size_t size() const { return size_; }
@@ -202,11 +233,17 @@ namespace jeefs {
         }
     };
 
-    /// Owning DeviceIdentityV1 buffer with mutable operations.
+    /// Owning device identity record buffer with mutable operations.
     class DeviceIdBuffer {
     public:
-        /// Create an initialized empty record.
-        DeviceIdBuffer() : buf_(sizeof(DeviceIdentityV1)) { jeefs_devid_init(buf_.data(), buf_.size()); }
+        /// Create an initialized empty v1 record.
+        DeviceIdBuffer() : DeviceIdBuffer(1) {}
+
+        /// Create an initialized empty record of the given version; invalid (empty) for an unknown one.
+        explicit DeviceIdBuffer(int record_version) : buf_(sizeof(DeviceIdentityV1)) {
+            if (jeefs_devid_init_version(buf_.data(), buf_.size(), record_version) != 0)
+                buf_.clear();
+        }
 
         /// Create from existing data (copies).
         explicit DeviceIdBuffer(const uint8_t *data, size_t size) : buf_(data, data + size) {}
@@ -215,11 +252,20 @@ namespace jeefs {
         /// Recalculate and store the CRC32.
         bool update_crc() { return jeefs_devid_update_crc(buf_.data(), buf_.size()) == 0; }
 
+        /// Store an algorithm and its raw r||s signature, or only the algorithm with sig_len 0;
+        /// false when this record version may not carry it. Refresh the CRC afterwards.
+        bool set_signature(int algorithm, const uint8_t *signature, size_t sig_len) {
+            return jeefs_devid_set_signature(buf_.data(), buf_.size(), algorithm, signature, sig_len) == 0;
+        }
+
         /// Read-only view.
         DeviceIdView view() const { return DeviceIdView(buf_); }
 
-        /// Mutable record access.
+        /// Mutable access to a v1 record.
         DeviceIdentityV1 &record() { return *reinterpret_cast<DeviceIdentityV1 *>(buf_.data()); }
+
+        /// Mutable access to a v2 record.
+        DeviceIdentityV2 &record_v2() { return *reinterpret_cast<DeviceIdentityV2 *>(buf_.data()); }
 
         uint8_t *data() { return buf_.data(); }
         const uint8_t *data() const { return buf_.data(); }

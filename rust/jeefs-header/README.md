@@ -18,8 +18,8 @@ cargo add jeefs-header --no-default-features    # firmware (bare no_std)
 | Module | Contents | Needs |
 |--------|----------|-------|
 | `header` | detect version, verify/update CRC, initialize, `header_is_empty` | nothing |
-| `generated` | packed structs for headers v1-v4 and `DeviceIdentityV1`, with little-endian accessors | nothing |
-| `devid` | the `device.id` record: parse, build, verify | nothing |
+| `generated` | packed structs for headers v1-v4 and `DeviceIdentityV1`/`V2`, with little-endian accessors | nothing |
+| `devid` | the `device.id` record, versions 1 and 2: parse, build, verify the CRC, build the message a version 2 signature covers ([guide](https://github.com/jethome-iot/jeefs/blob/master/docs/DEVICE_ID_V2.md)) | nothing |
 | `fs` | filesystem over a caller buffer: `format`, `files`, `read_file`, `add_file`, `write_file`, `delete_file` | nothing |
 | `walk` | pull-model locator for bounded RAM: `Walk`, `Step`, `DataVerifier` | nothing |
 | `image` | whole-image `build_image` / `parse_image` | `alloc` |

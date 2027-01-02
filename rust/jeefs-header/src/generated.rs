@@ -17,6 +17,7 @@ pub const BOARDVERSION_LENGTH: usize = 31;
 pub const CPUID_LENGTH: usize = 32;
 pub const DEVICE_ID_FILENAME: &str = "device.id";
 pub const DEVID_MAGIC: &[u8; 8] = b"JHDEVID\0";
+pub const DEVID_SIGNING_SIZE: usize = 218;
 pub const EMPTYBYTE: u8 = 0x00;
 pub const ERASEDBYTE: u8 = 0xFF;
 pub const FILE_NAME_LENGTH: usize = 15;
@@ -38,6 +39,7 @@ pub enum SignatureAlgorithm {
     NONE = 0,  // No signature
     SECP192R1 = 1,  // ECDSA secp192r1/NIST P-192, r‖s
     SECP256R1 = 2,  // ECDSA secp256r1/NIST P-256, r‖s
+    SECP384R1 = 3,  // ECDSA secp384r1/NIST P-384, r‖s
 }
 
 impl SignatureAlgorithm {
@@ -46,6 +48,7 @@ impl SignatureAlgorithm {
             0 => Ok(SignatureAlgorithm::NONE),
             1 => Ok(SignatureAlgorithm::SECP192R1),
             2 => Ok(SignatureAlgorithm::SECP256R1),
+            3 => Ok(SignatureAlgorithm::SECP384R1),
             _ => Err(v),
         }
     }
@@ -55,6 +58,7 @@ impl SignatureAlgorithm {
             SignatureAlgorithm::NONE => 0,
             SignatureAlgorithm::SECP192R1 => 48,
             SignatureAlgorithm::SECP256R1 => 64,
+            SignatureAlgorithm::SECP384R1 => 96,
         }
     }
 }
@@ -226,6 +230,11 @@ impl JeepromHeaderV3 {
     }
 }
 
+impl JeepromHeaderV3 {
+    /// Signature algorithms this layout may carry.
+    pub const SIGNATURES: &'static [SignatureAlgorithm] = &[SignatureAlgorithm::NONE, SignatureAlgorithm::SECP192R1, SignatureAlgorithm::SECP256R1];
+}
+
 /// JEEPROMHeaderv4 (256 bytes)
 #[repr(C, packed)]
 #[derive(Clone, Copy)]
@@ -282,6 +291,11 @@ impl JeepromHeaderV4 {
     }
 }
 
+impl JeepromHeaderV4 {
+    /// Signature algorithms this layout may carry.
+    pub const SIGNATURES: &'static [SignatureAlgorithm] = &[SignatureAlgorithm::NONE, SignatureAlgorithm::SECP192R1, SignatureAlgorithm::SECP256R1];
+}
+
 /// DeviceIdentityV1 (256 bytes)
 #[repr(C, packed)]
 #[derive(Clone, Copy)]
@@ -334,6 +348,72 @@ impl DeviceIdentityV1 {
     pub fn crc32(&self) -> u32 {
         u32::from_le(self.crc32)
     }
+}
+
+impl DeviceIdentityV1 {
+    /// Signature algorithms this layout may carry.
+    pub const SIGNATURES: &'static [SignatureAlgorithm] = &[SignatureAlgorithm::NONE, SignatureAlgorithm::SECP192R1, SignatureAlgorithm::SECP256R1];
+}
+
+/// DeviceIdentityV2 (256 bytes)
+#[repr(C, packed)]
+#[derive(Clone, Copy)]
+pub struct DeviceIdentityV2 {
+    pub magic: [u8; 8],  // "JHDEVID\0" (null-terminated string)
+    pub record_version: u8,  // Record version = 2
+    pub signature_version: u8,  // Signature algorithm: 0 or 3
+    pub key_id: u8,  // Signing key number, 0 = not stated
+    pub reserved1: u8,  // Reserved (zero)
+    pub device_model: [u8; 32],  // Device model name (bounded string)
+    pub device_serial: [u8; 32],  // Device serial number (bounded string)
+    pub hw_revision: [u8; 16],  // Device hardware revision (bounded string)
+    pub flags: u16,  // Flags: all bits reserved
+    pub reserved2: [u8; 54],  // Reserved for future use (zeros)
+    pub signature: [u8; 96],  // ECDSA P-384 signature (r‖s)
+    pub timestamp: i64,  // Record creation/signing time (Unix s)
+    pub crc32: u32,  // CRC32 of bytes 0-251
+}
+
+const _: () = assert!(core::mem::size_of::<DeviceIdentityV2>() == 256);
+
+impl core::fmt::Debug for DeviceIdentityV2 {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("DeviceIdentityV2")
+            .field("magic", &self.magic)
+            .field("record_version", &{ self.record_version })
+            .field("signature_version", &{ self.signature_version })
+            .field("key_id", &{ self.key_id })
+            .field("reserved1", &{ self.reserved1 })
+            .field("device_model", &self.device_model)
+            .field("device_serial", &self.device_serial)
+            .field("hw_revision", &self.hw_revision)
+            .field("flags", &self.flags())
+            .field("reserved2", &&self.reserved2[..])
+            .field("signature", &&self.signature[..])
+            .field("timestamp", &self.timestamp())
+            .field("crc32", &self.crc32())
+            .finish()
+    }
+}
+
+impl DeviceIdentityV2 {
+    /// `flags` decoded from the little-endian wire representation.
+    pub fn flags(&self) -> u16 {
+        u16::from_le(self.flags)
+    }
+    /// `timestamp` decoded from the little-endian wire representation.
+    pub fn timestamp(&self) -> i64 {
+        i64::from_le(self.timestamp)
+    }
+    /// `crc32` decoded from the little-endian wire representation.
+    pub fn crc32(&self) -> u32 {
+        u32::from_le(self.crc32)
+    }
+}
+
+impl DeviceIdentityV2 {
+    /// Signature algorithms this layout may carry.
+    pub const SIGNATURES: &'static [SignatureAlgorithm] = &[SignatureAlgorithm::NONE, SignatureAlgorithm::SECP384R1];
 }
 
 /// JEEFSFileHeaderv1 (28 bytes)

@@ -24,6 +24,7 @@ extern "C" {
 #define JEEFS_CPUID_LENGTH 32
 #define JEEFS_DEVICE_ID_FILENAME "device.id"
 #define JEEFS_DEVID_MAGIC "JHDEVID"
+#define JEEFS_DEVID_SIGNING_SIZE 218
 #define JEEFS_EMPTYBYTE 0x00
 #define JEEFS_ERASEDBYTE 0xFF
 #define JEEFS_FILE_NAME_LENGTH 15
@@ -43,7 +44,20 @@ enum JEEFSSignatureAlgorithm {
     JEEFS_SIG_NONE = 0,  // No signature
     JEEFS_SIG_SECP192R1 = 1,  // ECDSA secp192r1/NIST P-192, r‖s
     JEEFS_SIG_SECP256R1 = 2,  // ECDSA secp256r1/NIST P-256, r‖s
+    JEEFS_SIG_SECP384R1 = 3,  // ECDSA secp384r1/NIST P-384, r‖s
 };
+
+// --- Signature sizes in bytes ---
+#define JEEFS_SIG_NONE_SIZE 0
+#define JEEFS_SIG_SECP192R1_SIZE 48
+#define JEEFS_SIG_SECP256R1_SIZE 64
+#define JEEFS_SIG_SECP384R1_SIZE 96
+
+// --- Signature algorithms each layout may carry: bit N = algorithm N ---
+#define JEEFS_SIGNATURES_DEVICEIDENTITYV1 0x07u
+#define JEEFS_SIGNATURES_DEVICEIDENTITYV2 0x09u
+#define JEEFS_SIGNATURES_JEEPROMHEADERV3 0x07u
+#define JEEFS_SIGNATURES_JEEPROMHEADERV4 0x07u
 
 #pragma pack(push, 1)
 
@@ -141,6 +155,23 @@ typedef struct {
     uint32_t crc32;  // 4B, offset 252, CRC32 of bytes 0-251
 } DeviceIdentityV1;
 
+// DeviceIdentityV2 (256 bytes)
+typedef struct {
+    char magic[8];  // 8B, offset 0, "JHDEVID\0" (null-terminated string)
+    uint8_t record_version;  // 1B, offset 8, Record version = 2
+    uint8_t signature_version;  // 1B, offset 9, Signature algorithm: 0 or 3
+    uint8_t key_id;  // 1B, offset 10, Signing key number, 0 = not stated
+    uint8_t reserved1;  // 1B, offset 11, Reserved (zero)
+    char device_model[32];  // 32B, offset 12, Device model name (bounded string)
+    char device_serial[32];  // 32B, offset 44, Device serial number (bounded string)
+    char hw_revision[16];  // 16B, offset 76, Device hardware revision (bounded string)
+    uint16_t flags;  // 2B, offset 92, Flags: all bits reserved
+    uint8_t reserved2[54];  // 54B, offset 94, Reserved for future use (zeros)
+    uint8_t signature[96];  // 96B, offset 148, ECDSA P-384 signature (r‖s)
+    int64_t timestamp;  // 8B, offset 244, Record creation/signing time (Unix s)
+    uint32_t crc32;  // 4B, offset 252, CRC32 of bytes 0-251
+} DeviceIdentityV2;
+
 // JEEFSFileHeaderv1 (28 bytes)
 typedef struct {
     char name[16];  // 16B, offset 0, Filename, printable ASCII, null-terminated (max 15 ch.)
@@ -173,6 +204,7 @@ JEEFS_STATIC_ASSERT(sizeof(JEEPROMHeaderv2) == 256, "sizeof(JEEPROMHeaderv2) mus
 JEEFS_STATIC_ASSERT(sizeof(JEEPROMHeaderv3) == 256, "sizeof(JEEPROMHeaderv3) must be 256");
 JEEFS_STATIC_ASSERT(sizeof(JEEPROMHeaderv4) == 256, "sizeof(JEEPROMHeaderv4) must be 256");
 JEEFS_STATIC_ASSERT(sizeof(DeviceIdentityV1) == 256, "sizeof(DeviceIdentityV1) must be 256");
+JEEFS_STATIC_ASSERT(sizeof(DeviceIdentityV2) == 256, "sizeof(DeviceIdentityV2) must be 256");
 JEEFS_STATIC_ASSERT(sizeof(JEEFSFileHeaderv1) == 28, "sizeof(JEEFSFileHeaderv1) must be 28");
 #undef JEEFS_STATIC_ASSERT
 
